@@ -20,6 +20,12 @@
 #     component packages (see the WM-EDITION.md packaging table in
 #     Boo15mario/access-os).
 #   * Orca autostarts with the session.
+#   * Session sounds (2026-12-18): a login sound at session start
+#     (a startup_apps one-shot running access-os-sound-play) and a
+#     Super+Shift+E log-off action (access-os-logoff) that plays
+#     the shutdown sound before ending the session. The matching
+#     boot sound (at the greeter) and shutdown sound (a systemd
+#     service) live in access-os-config-wm, not in this file.
 #   * Volume/brightness keys change the level with wpctl /
 #     brightnessctl and announce the new level through wayosd
 #     (visual overlay + speech-dispatcher announcement). The command
@@ -67,6 +73,16 @@ custom_actions:
       - primary
       - shift
     key: KEY_L
+  # Log off (access-os-logoff). Super+Shift+E was the stock DMS
+  # powermenu bind, freed when DMS went away. The action plays the
+  # shutdown sound (the same sound as system shutdown), then ends
+  # the session.
+  - command: /usr/libexec/access-os-logoff
+    action: down
+    modifiers:
+      - primary
+      - shift
+    key: KEY_E
   # Volume up / down / mute, announced by wayosd.
   - command: sh -c 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+; wayosd volume $(wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk "{printf \"%d\", \$2*100}")'
     action: down
@@ -107,6 +123,14 @@ startup_apps:
   # Sound events for window/workspace changes (MiracleWM IPC).
   - command: waysounds
     restart_on_death: true
+  # Login sound, played once when the session starts: Alek's
+  # login.wav from access-os-config, installed as
+  # /usr/share/sounds/access-os/login.wav by access-os-config-wm.
+  # The helper waits briefly for the session's PipeWire socket.
+  # restart_on_death stays false -- it is a one-shot sound, not a
+  # daemon, and must not replay.
+  - command: /usr/libexec/access-os-sound-play --wait-for-audio 15 login
+    restart_on_death: false
   # Screen reader. Orca also has its own xdg autostart entry gated on
   # the GNOME screen-reader setting; listing it here makes the WM
   # session start it unconditionally.

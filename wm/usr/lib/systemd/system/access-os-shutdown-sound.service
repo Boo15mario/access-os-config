@@ -1,0 +1,31 @@
+# Access OS shutdown sound.
+#
+# Started (and left running, doing nothing) at boot; when systemd
+# stops it during the shutdown transaction, ExecStop plays the
+# system shutdown sound. DefaultDependencies=no plus Before= the
+# final targets makes the stop -- and therefore the sound -- happen
+# at the start of the shutdown sequence, and TimeoutStopSec bounds
+# the wait so a stuck player can never hold up poweroff (the sound
+# itself is about 1.5 seconds). The player helper never fails the
+# stop.
+#
+# The play runs as root, where there is no PipeWire session, so in
+# practice it is heard through an ALSA player (sox `play` or aplay);
+# every attempt is logged either way (journal, tag access-os-sounds,
+# and /var/log/access-os-sounds.log).
+[Unit]
+Description=Play the Access OS shutdown sound
+DefaultDependencies=no
+After=sound.target
+Before=shutdown.target reboot.target poweroff.target halt.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/usr/libexec/access-os-sound-play system-shutdown
+TimeoutStopSec=8
+Environment=ACCESS_OS_SOUNDS_LOG=/var/log/access-os-sounds.log
+
+[Install]
+WantedBy=multi-user.target

@@ -10,8 +10,13 @@ vt = 1
 
 [default_session]
 # waygreet runs inside cage, wrapped in dbus-run-session for proper
-# D-Bus portal/AT-SPI initialization (required for Orca screen reader)
-command = "dbus-run-session cage -s -- waygreet"
+# D-Bus portal/AT-SPI initialization (required for Orca screen reader).
+# The command is the access-os-greeter-session wrapper (from
+# access-os-config-wm): it starts the boot-sound helper in the
+# background -- the helper waits for this session's PipeWire socket
+# and plays the system boot sound -- and then execs waygreet, so the
+# greeter itself is unchanged and never delayed by the sound.
+command = "dbus-run-session cage -s -- /usr/libexec/access-os-greeter-session"
 user = "greetd"
 
 [initial_session]

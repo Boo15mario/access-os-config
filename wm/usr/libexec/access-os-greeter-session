@@ -1,0 +1,15 @@
+#!/bin/sh
+# access-os-greeter-session -- greetd's greeter command for the
+# Access OS WM edition.
+#
+# /etc/greetd/config.toml runs this inside cage under
+# dbus-run-session, in place of waygreet directly. It starts the
+# boot-sound helper in the background -- the helper waits for this
+# greeter session's PipeWire socket (waygreet enables PipeWire audio
+# and Orca in this same session) and then plays the system boot
+# sound -- and immediately replaces itself with waygreet, so the
+# greeter is never delayed or broken by the sound: if the sound
+# cannot be played, nothing about the login screen changes.
+( /usr/libexec/access-os-sound-play --wait-for-audio 20 system-boot \
+    >/dev/null 2>&1 & )
+exec waygreet "$@"

@@ -1,0 +1,36 @@
+#!/bin/sh
+# access-os-logoff -- the WM session's log-off action, bound to
+# Super+Shift+E in the seeded MiracleWM configuration.
+#
+# Plays the shutdown sound (the same system-shutdown sound the
+# shutdown service plays when the machine powers off, as set up at
+# Alek's request, 2026-12-18), giving it a few seconds to be heard,
+# and then ends the session. If the sound cannot be played, the log
+# off still happens. Note the inherent limit: this plays because the
+# session is ended through this action while its audio is still up.
+# A session ended from outside (loginctl kill, compositor crash)
+# cannot play a log-off sound -- its audio dies with it.
+if command -v timeout >/dev/null 2>&1; then
+    timeout 6 /usr/libexec/access-os-sound-play system-shutdown \
+        >/dev/null 2>&1 || :
+else
+    /usr/libexec/access-os-sound-play system-shutdown \
+        >/dev/null 2>&1 || :
+fi
+
+# End the session: compositor IPC first, then loginctl, then (last
+# resort) the compositor process itself.
+if command -v miraclemsg >/dev/null 2>&1; then
+    miraclemsg exit >/dev/null 2>&1 || :
+    sleep 1
+fi
+if pgrep -x miracle-wm >/dev/null 2>&1; then
+    if [ -n "${XDG_SESSION_ID:-}" ] \
+       && command -v loginctl >/dev/null 2>&1; then
+        loginctl terminate-session "$XDG_SESSION_ID" \
+            >/dev/null 2>&1 || :
+        sleep 1
+    fi
+fi
+pgrep -x miracle-wm >/dev/null 2>&1 && pkill -x miracle-wm || :
+exit 0
