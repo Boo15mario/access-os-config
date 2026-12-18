@@ -1,0 +1,119 @@
+# Access OS WM edition -- default MiracleWM session configuration.
+#
+# Modelled on the configuration staged for the Orca-tested GTK shell
+# prototype (Fedora 45 Miracle spin, miracle-wm 0.11, tested
+# 2026-12-17): same stock keys and values, with these changes --
+#
+#   * The stock shell is NOT started. DankMaterialShell (QuickShell)
+#     is launched by the stock config from startup_apps via
+#     /usr/libexec/miracle-wm-dms-session and exposes no AT-SPI tree
+#     at all (its bar, dock and launcher are silent to Orca). The
+#     Access OS GTK shell (wayshell) replaces it, and the two DMS
+#     custom_actions (Super+D spotlight, Super+Shift+E powermenu)
+#     go away with it.
+#   * The wayshell panel needs gtk4-layer-shell initialised from
+#     Python, which only works with the LD_PRELOAD form below
+#     (prototype finding, 2026-12-17).
+#   * Session daemons from the Access OS component set: waytray
+#     (tray/status), waynotify (notifications), waysounds (sound
+#     events). Binary names are the packaging contract for the
+#     component packages (see the WM-EDITION.md packaging table in
+#     Boo15mario/access-os).
+#   * Orca autostarts with the session.
+#   * Volume/brightness keys change the level with wpctl /
+#     brightnessctl and announce the new level through wayosd
+#     (visual overlay + speech-dispatcher announcement). The command
+#     forms are the ones documented in wayosd's README.
+#
+# custom_actions entries: {command, action: down, modifiers:
+# [primary|shift|alt|ctrl...], key: KEY_<evdev name>} -- "primary"
+# is Super/Logo. startup_apps entries: {command, restart_on_death}.
+
+inner_gaps:
+  x: 10
+  y: 10
+outer_gaps:
+  x: 20
+  y: 20
+resize_jump: 50
+
+default_action_overrides:
+  - name: toggle_floating
+    action: down
+    modifiers:
+      - primary
+      - shift
+    key: KEY_SPACE
+
+custom_actions:
+  # Access OS launcher (wayshell). Super+A -- Super+D was the silent
+  # DMS spotlight bind; A is free and was the bind the prototype
+  # verified end to end with Orca.
+  - command: wayshell-launcher
+    action: down
+    modifiers:
+      - primary
+    key: KEY_A
+  # Terminal.
+  - command: miracle-wm-sensible-terminal
+    action: down
+    modifiers:
+      - primary
+    key: KEY_ENTER
+  # Lock the session (waylock).
+  - command: waylock
+    action: down
+    modifiers:
+      - primary
+      - shift
+    key: KEY_L
+  # Volume up / down / mute, announced by wayosd.
+  - command: sh -c 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+; wayosd volume $(wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk "{printf \"%d\", \$2*100}")'
+    action: down
+    modifiers: []
+    key: KEY_VOLUMEUP
+  - command: sh -c 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-; wayosd volume $(wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk "{printf \"%d\", \$2*100}")'
+    action: down
+    modifiers: []
+    key: KEY_VOLUMEDOWN
+  - command: sh -c 'wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle; wayosd volume $(wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk "{printf \"%d\", \$2*100}")'
+    action: down
+    modifiers: []
+    key: KEY_MUTE
+  # Brightness up / down, announced by wayosd.
+  - command: sh -c 'brightnessctl set 5%+ >/dev/null; wayosd brightness $(brightnessctl -m | awk -F, "{gsub(/%/,\"\",\$4); print \$4}")'
+    action: down
+    modifiers: []
+    key: KEY_BRIGHTNESSUP
+  - command: sh -c 'brightnessctl set 5%- >/dev/null; wayosd brightness $(brightnessctl -m | awk -F, "{gsub(/%/,\"\",\$4); print \$4}")'
+    action: down
+    modifiers: []
+    key: KEY_BRIGHTNESSDOWN
+
+startup_apps:
+  # Access OS panel (wayshell). The LD_PRELOAD form is required for
+  # gtk4-layer-shell to initialise from Python; without it the panel
+  # silently degrades to a plain tiled window (prototype finding).
+  - command: env LD_PRELOAD=/usr/lib64/libgtk4-layer-shell.so.0 wayshell-panel
+    restart_on_death: true
+  # System tray and status modules (waytray daemon; the client window
+  # is opened on demand and is fully Orca-readable).
+  - command: waytray-daemon
+    restart_on_death: true
+  # Notification daemon (freedesktop Notifications spec, AT-SPI
+  # integrated popups and history).
+  - command: waynotify
+    restart_on_death: true
+  # Sound events for window/workspace changes (MiracleWM IPC).
+  - command: waysounds
+    restart_on_death: true
+  # Screen reader. Orca also has its own xdg autostart entry gated on
+  # the GNOME screen-reader setting; listing it here makes the WM
+  # session start it unconditionally.
+  - command: orca
+    restart_on_death: true
+
+border:
+  size: 2
+  color: 0x00ffff99
+  focus_color: 0xff00ffff

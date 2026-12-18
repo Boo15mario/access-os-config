@@ -1,0 +1,22 @@
+# greetd configuration for Access OS WM edition
+# Uses waygreet as the greeter for accessibility-first login.
+# The user session it starts is the MiracleWM session
+# (wayland-sessions/miracle-wm.desktop from the miracle-wm package),
+# configured by ~/.config/miracle-wm/config.yaml (seeded from
+# etc/skel/.config/miracle-wm/config.yaml in this overlay).
+
+[terminal]
+vt = 1
+
+[default_session]
+# waygreet runs inside cage, wrapped in dbus-run-session for proper
+# D-Bus portal/AT-SPI initialization (required for Orca screen reader)
+command = "dbus-run-session cage -s -- waygreet"
+user = "greetd"
+
+[initial_session]
+# For live ISO autologin to the live user session.
+# The live service handles user selection and session start
+# (the WM image's config.sh sets livesys_session="miraclewm").
+command = "sleep infinity"
+user = "root"
