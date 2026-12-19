@@ -4,7 +4,10 @@
 # stops it during the shutdown transaction, ExecStop plays the
 # system shutdown sound. DefaultDependencies=no plus Before= the
 # final targets makes the stop -- and therefore the sound -- happen
-# at the start of the shutdown sequence, and TimeoutStopSec bounds
+# at the start of the shutdown sequence (Conflicts=shutdown.target
+# is what actually schedules the stop job, since
+# DefaultDependencies=no drops the implicit conflict), and
+# TimeoutStopSec bounds
 # the wait so a stuck player can never hold up poweroff (the sound
 # itself is about 1.5 seconds). The player helper never fails the
 # stop.
@@ -16,6 +19,7 @@
 [Unit]
 Description=Play the Access OS shutdown sound
 DefaultDependencies=no
+Conflicts=shutdown.target
 After=sound.target
 Before=shutdown.target reboot.target poweroff.target halt.target
 

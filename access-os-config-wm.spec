@@ -1,6 +1,6 @@
 Name:           access-os-config-wm
 Version:        0.1.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Access OS WM edition session configuration (greetd, MiracleWM defaults)
 
 License:        MIT
@@ -45,11 +45,25 @@ them again.
 The files are placed by scriptlet rather than owned directly
 because /etc/greetd/config.toml is already owned by the greetd
 package itself; owning it here too would be an RPM file conflict.
-The scriptlet backs up a differing pre-existing file to
-<path>.access-os-config-wm-backup before replacing it, and the
-erase scriptlet restores that backup (or removes the placed file)
-when the package is erased, so installing and removing this
-package leaves the greetd configuration as it was found.
+Placement is hardened (Release 3): every file is written to a
+temporary file in the destination directory with explicit
+root:root ownership and mode and then atomically renamed into
+place, so a destination symlink is replaced, never followed.
+For the three configuration files (the two greetd files and the
+MiracleWM skeleton config) the scriptlet records the sha256 of
+what it placed in /usr/share/access-os-config-wm/placed.sha256.
+On install or upgrade, a destination that is absent or still
+matches the recorded placed hash is (re)placed; a destination
+the administrator modified (or a foreign pre-existing file) is
+never overwritten -- it is backed up to
+<path>.access-os-config-wm-backup if no backup exists yet (and
+left untouched if that backup fails), and the new canonical
+version is placed at <path>.access-os-config-wm-new for the
+administrator to merge. On erase, a placed configuration that
+is still unmodified is removed and its backup, if any, is
+restored; an administrator-modified configuration is left in
+place, so installing and removing this package leaves the
+greetd configuration as it was found.
 
 This package is built for Access OS, a Fedora Remix. It is not
 provided or supported by the Fedora Project.
@@ -85,52 +99,175 @@ install -p -m 0644 wm/usr/lib/systemd/system/access-os-shutdown-sound.service \
     %{buildroot}%{_datadir}/%{name}/usr/lib/systemd/system/
 
 %post
-for f in greetd/config.toml greetd/waygreet.toml; do
-    src=%{_datadir}/%{name}/etc/$f
-    dst=/etc/$f
-    mkdir -p "$(dirname "$dst")"
-    if [ -e "$dst" ] && ! cmp -s "$src" "$dst" \
-       && [ ! -e "$dst.access-os-config-wm-backup" ]; then
-        cp -a "$dst" "$dst.access-os-config-wm-backup" || :
+# Hardened placement (Hermes review findings #9 and #10).
+# Every file is installed to a temporary file in the destination
+# directory with explicit root:root ownership and mode, then
+# atomically renamed over the destination, so an existing
+# destination symlink is replaced, never followed, and no placed
+# file keeps a prior owner or mode.
+_aocwm_state=%{_datadir}/%{name}/placed.sha256
+_aocwm_newstate=""
+if [ -d "%{_datadir}/%{name}" ]; then
+    _aocwm_newstate=$(mktemp "%{_datadir}/%{name}/.placed.XXXXXX" 2>/dev/null) || _aocwm_newstate=""
+fi
+# _aocwm_place SRC DST MODE -- unconditional atomic placement.
+_aocwm_place() {
+    _src="$1"; _dst="$2"; _mode="$3"
+    _dir=$(dirname "$_dst")
+    mkdir -p "$_dir" || return 0
+    _tmp=$(mktemp "$_dir/.aocwm.XXXXXX" 2>/dev/null) || return 0
+    rm -f "$_tmp"
+    if install -o root -g root -m "$_mode" "$_src" "$_tmp" 2>/dev/null; then
+        mv -f "$_tmp" "$_dst" 2>/dev/null || rm -f "$_tmp"
+    else
+        rm -f "$_tmp"
     fi
-    cp -f "$src" "$dst" || :
+    return 0
+}
+# _aocwm_hash FILE -- sha256 of a regular file, empty otherwise.
+_aocwm_hash() {
+    if [ -f "$1" ] && [ ! -L "$1" ]; then
+        sha256sum "$1" 2>/dev/null | awk '{print $1}'
+    fi
+    return 0
+}
+# _aocwm_prev DST -- hash recorded for DST by a previous %post.
+# Releases before Release 3 kept no state file; as a fallback, the
+# sha256 of each Release 2 canonical file counts as previously
+# placed, so an unmodified Release 2 placement upgrades cleanly
+# while a modified one is preserved like any other admin edit.
+_aocwm_prev() {
+    _h=""
+    if [ -f "$_aocwm_state" ]; then
+        _h=$(awk -v p="$1" '$2 == p { h = $1 } END { print h }' \
+            "$_aocwm_state" 2>/dev/null)
+    fi
+    if [ -z "$_h" ]; then
+        case "$1" in
+            /etc/greetd/config.toml)
+                _h=8c8ba24ac392da02f6dd655e3a8494c0f2a8310d3a855c93f56efb5ebbf353b7 ;;
+            /etc/greetd/waygreet.toml)
+                _h=63b12a1d3fe1cddeebff8bf720f360bc394eac60898501de4264867372380c62 ;;
+            /etc/skel/.config/miracle-wm/config.yaml)
+                _h=371a3459f25f35e047847ad22bb9725470bb323434b61cceffdb78d93ec3793a ;;
+        esac
+    fi
+    echo "$_h"
+    return 0
+}
+# _aocwm_config SRC DST -- admin-preserving placement for the
+# three configuration files; records the placed hash (or the
+# previously recorded one, when the destination is preserved)
+# in the new state file.
+_aocwm_config() {
+    _src="$1"; _dst="$2"
+    _newhash=$(_aocwm_hash "$_src")
+    _prevhash=$(_aocwm_prev "$_dst")
+    _curhash=$(_aocwm_hash "$_dst")
+    if [ ! -e "$_dst" ] && [ ! -L "$_dst" ]; then
+        _aocwm_place "$_src" "$_dst" 0644
+        [ "$(_aocwm_hash "$_dst")" = "$_newhash" ] && \
+            echo "$_newhash  $_dst" >> "$_aocwm_newstate"
+    elif [ -n "$_curhash" ] && [ "$_curhash" = "$_newhash" ]; then
+        chown root:root "$_dst" 2>/dev/null || :
+        chmod 0644 "$_dst" 2>/dev/null || :
+        echo "$_newhash  $_dst" >> "$_aocwm_newstate"
+    elif [ -n "$_prevhash" ] && [ -n "$_curhash" ] \
+         && [ "$_curhash" = "$_prevhash" ]; then
+        # Unmodified since we placed it: safe to replace.
+        _aocwm_place "$_src" "$_dst" 0644
+        [ "$(_aocwm_hash "$_dst")" = "$_newhash" ] && \
+            echo "$_newhash  $_dst" >> "$_aocwm_newstate"
+    else
+        # Administrator-modified or foreign file: never overwrite.
+        # Back it up once; if the backup fails, leave the
+        # destination untouched and skip this file.
+        _backup="$_dst.access-os-config-wm-backup"
+        _skip=0
+        if [ ! -e "$_backup" ] && [ ! -L "$_backup" ]; then
+            cp -a "$_dst" "$_backup" 2>/dev/null || _skip=1
+            if [ "$_skip" -eq 0 ]; then
+                [ -e "$_backup" ] || [ -L "$_backup" ] || _skip=1
+            fi
+            [ "$_skip" -eq 1 ] && rm -f "$_backup" 2>/dev/null
+        fi
+        if [ "$_skip" -eq 0 ]; then
+            _aocwm_place "$_src" \
+                "$_dst.access-os-config-wm-new" 0644
+        fi
+        [ -n "$_prevhash" ] && \
+            echo "$_prevhash  $_dst" >> "$_aocwm_newstate"
+    fi
+    return 0
+}
+_aocwm_config %{_datadir}/%{name}/etc/greetd/config.toml \
+              /etc/greetd/config.toml
+_aocwm_config %{_datadir}/%{name}/etc/greetd/waygreet.toml \
+              /etc/greetd/waygreet.toml
+_aocwm_config %{_datadir}/%{name}/etc/skel/.config/miracle-wm/config.yaml \
+              /etc/skel/.config/miracle-wm/config.yaml
+if [ -n "$_aocwm_newstate" ] && [ -e "$_aocwm_newstate" ]; then
+    chmod 0644 "$_aocwm_newstate" 2>/dev/null || :
+    chown root:root "$_aocwm_newstate" 2>/dev/null || :
+    mv -f "$_aocwm_newstate" "$_aocwm_state" 2>/dev/null || \
+        rm -f "$_aocwm_newstate"
+fi
+for _s in system-boot.oga login.wav system-shutdown.oga README.md; do
+    _aocwm_place "%{_datadir}/%{name}/usr/share/sounds/access-os/$_s" \
+                 "/usr/share/sounds/access-os/$_s" 0644
 done
-mkdir -p /etc/skel/.config/miracle-wm
-cp -f %{_datadir}/%{name}/etc/skel/.config/miracle-wm/config.yaml \
-      /etc/skel/.config/miracle-wm/config.yaml || :
-mkdir -p /usr/share/sounds/access-os
-cp -f %{_datadir}/%{name}/usr/share/sounds/access-os/system-boot.oga \
-      %{_datadir}/%{name}/usr/share/sounds/access-os/login.wav \
-      %{_datadir}/%{name}/usr/share/sounds/access-os/system-shutdown.oga \
-      %{_datadir}/%{name}/usr/share/sounds/access-os/README.md \
-      /usr/share/sounds/access-os/ || :
-mkdir -p /usr/libexec
-cp -f %{_datadir}/%{name}/usr/libexec/access-os-sound-play \
-      %{_datadir}/%{name}/usr/libexec/access-os-greeter-session \
-      %{_datadir}/%{name}/usr/libexec/access-os-logoff \
-      /usr/libexec/ || :
-chmod 755 /usr/libexec/access-os-sound-play \
-          /usr/libexec/access-os-greeter-session \
-          /usr/libexec/access-os-logoff || :
-mkdir -p /usr/lib/systemd/system
-cp -f %{_datadir}/%{name}/usr/lib/systemd/system/access-os-shutdown-sound.service \
-      /usr/lib/systemd/system/ || :
-mkdir -p /etc/systemd/system/multi-user.target.wants
-ln -sf /usr/lib/systemd/system/access-os-shutdown-sound.service \
-       /etc/systemd/system/multi-user.target.wants/access-os-shutdown-sound.service || :
+for _s in access-os-sound-play access-os-greeter-session access-os-logoff; do
+    _aocwm_place "%{_datadir}/%{name}/usr/libexec/$_s" \
+                 "/usr/libexec/$_s" 0755
+done
+_aocwm_place %{_datadir}/%{name}/usr/lib/systemd/system/access-os-shutdown-sound.service \
+             /usr/lib/systemd/system/access-os-shutdown-sound.service 0644
+mkdir -p /etc/systemd/system/multi-user.target.wants || :
+_aocwm_link=/etc/systemd/system/multi-user.target.wants/access-os-shutdown-sound.service
+rm -f "$_aocwm_link" 2>/dev/null || :
+ln -s /usr/lib/systemd/system/access-os-shutdown-sound.service \
+      "$_aocwm_link" 2>/dev/null || :
 systemctl daemon-reload || :
+exit 0
 
 %postun
 if [ $1 -eq 0 ]; then
-    for f in greetd/config.toml greetd/waygreet.toml; do
-        dst=/etc/$f
-        if [ -e "$dst.access-os-config-wm-backup" ]; then
-            mv -f "$dst.access-os-config-wm-backup" "$dst" || :
-        else
-            rm -f "$dst" || :
+    _aocwm_state=%{_datadir}/%{name}/placed.sha256
+    # _aocwm_prev DST -- hash recorded for DST at placement time.
+    _aocwm_prev() {
+        if [ -f "$_aocwm_state" ]; then
+            awk -v p="$1" '$2 == p { h = $1 } END { print h }' \
+                "$_aocwm_state" 2>/dev/null
         fi
-    done
-    rm -f /etc/skel/.config/miracle-wm/config.yaml || :
+        return 0
+    }
+    # _aocwm_unplace DST -- remove a placed configuration only if
+    # it is still exactly what we placed; restore its backup.
+    # An administrator-modified destination (and its backup and
+    # -new side file) is left in place.
+    _aocwm_unplace() {
+        _dst="$1"
+        _prevhash=$(_aocwm_prev "$_dst")
+        _curhash=""
+        if [ -f "$_dst" ] && [ ! -L "$_dst" ]; then
+            _curhash=$(sha256sum "$_dst" 2>/dev/null | awk '{print $1}')
+        fi
+        if [ -n "$_prevhash" ] && [ -n "$_curhash" ] \
+           && [ "$_curhash" = "$_prevhash" ]; then
+            rm -f "$_dst" || :
+            rm -f "$_dst.access-os-config-wm-new" || :
+            if [ -e "$_dst.access-os-config-wm-backup" ] \
+               || [ -L "$_dst.access-os-config-wm-backup" ]; then
+                mv -f "$_dst.access-os-config-wm-backup" "$_dst" || :
+            fi
+        elif [ ! -e "$_dst" ] && [ ! -L "$_dst" ]; then
+            rm -f "$_dst.access-os-config-wm-new" || :
+        fi
+        return 0
+    }
+    _aocwm_unplace /etc/greetd/config.toml
+    _aocwm_unplace /etc/greetd/waygreet.toml
+    _aocwm_unplace /etc/skel/.config/miracle-wm/config.yaml
     rm -f /etc/systemd/system/multi-user.target.wants/access-os-shutdown-sound.service || :
     rm -f /usr/lib/systemd/system/access-os-shutdown-sound.service || :
     rm -f /usr/libexec/access-os-sound-play \
@@ -140,8 +277,10 @@ if [ $1 -eq 0 ]; then
           /usr/share/sounds/access-os/login.wav \
           /usr/share/sounds/access-os/system-shutdown.oga \
           /usr/share/sounds/access-os/README.md || :
+    rm -f "$_aocwm_state" || :
     systemctl daemon-reload || :
 fi
+exit 0
 
 %files
 %doc README.md
@@ -158,6 +297,26 @@ fi
 %{_datadir}/%{name}/usr/lib/systemd/system/access-os-shutdown-sound.service
 
 %changelog
+* Fri Dec 18 2026 Alek Don Balaberda <alek@boo15mario.com> - 0.1.0-3
+- Fix Hermes review findings. Remove the [initial_session]
+  root/sleep-infinity block from the packaged greetd config (it
+  pre-empted the greeter on installed systems; the live image
+  adds its own initial session via its config.sh). Add
+  Conflicts=shutdown.target to the shutdown-sound unit so its
+  ExecStop is actually scheduled at shutdown. Scope
+  access-os-logoff to the current logind session (miraclemsg
+  exit, then loginctl terminate-session for $XDG_SESSION_ID,
+  then only that session's leader PID) and drop the
+  process-name-wide pkill fallback that could kill the same
+  user's other sessions. Harden the scriptlets: atomic
+  temp-file-plus-rename placement with explicit root:root
+  ownership and modes, sha256 tracking of placed configurations
+  in placed.sha256 (with the Release 2 canonical hashes as a
+  legacy fallback), administrator-modified configurations are
+  backed up and preserved with the new version placed at a
+  .access-os-config-wm-new side file instead of overwritten,
+  and erase removes only unmodified placed configurations,
+  restoring their backups.
 * Fri Dec 18 2026 Alek Don Balaberda <alek@boo15mario.com> - 0.1.0-2
 - Add the session sounds (boot, login, shutdown, log off): the
   sound files under usr/share/sounds/access-os (login.wav from the

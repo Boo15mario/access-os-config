@@ -18,19 +18,34 @@ else
         >/dev/null 2>&1 || :
 fi
 
-# End the session: compositor IPC first, then loginctl, then (last
-# resort) the compositor process itself.
+# End the session, scoped strictly to THIS logind session: other
+# sessions belonging to the same user must never be touched, so
+# there is deliberately no process-name-wide kill fallback.
+# Primary path: ask this session's compositor to exit over its IPC.
 if command -v miraclemsg >/dev/null 2>&1; then
     miraclemsg exit >/dev/null 2>&1 || :
     sleep 1
 fi
-if pgrep -x miracle-wm >/dev/null 2>&1; then
-    if [ -n "${XDG_SESSION_ID:-}" ] \
-       && command -v loginctl >/dev/null 2>&1; then
+# Fallback: terminate this session via loginctl.
+if [ -n "${XDG_SESSION_ID:-}" ] \
+   && command -v loginctl >/dev/null 2>&1; then
+    # If the session is already gone, we are done.
+    if loginctl show-session "$XDG_SESSION_ID" >/dev/null 2>&1; then
         loginctl terminate-session "$XDG_SESSION_ID" \
             >/dev/null 2>&1 || :
         sleep 1
+    else
+        exit 0
+    fi
+    # Last resort: signal only this session's leader process (the
+    # compositor), resolved from loginctl -- never a name-wide kill.
+    if loginctl show-session "$XDG_SESSION_ID" >/dev/null 2>&1; then
+        leader=$(loginctl show-session "$XDG_SESSION_ID" \
+            -p Leader --value 2>/dev/null) || leader=""
+        case "$leader" in
+            ''|*[!0-9]*) : ;;
+            *) kill "$leader" >/dev/null 2>&1 || : ;;
+        esac
     fi
 fi
-pgrep -x miracle-wm >/dev/null 2>&1 && pkill -x miracle-wm || :
 exit 0
