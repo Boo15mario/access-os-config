@@ -25,7 +25,7 @@ installed as RPM license documentation.
 
 SHA-256: `b1bf7154c7031f21c3375dfd73828d3c1afb0c5387d90fdfe4c08445232ac456`.
 
-### system-boot.oga and system-shutdown.oga — release verification pending
+### system-boot.oga and system-shutdown.oga — GPL-2.0-only
 
 Reported provenance is sound-theme-freedesktop 0.8:
 
@@ -49,12 +49,20 @@ This is upstream Git-tag evidence, NOT evidence extracted from the actual
 has not been completed. No re-encoding or byte-identical claim is established.
 Do not apply the repository/configuration MIT declaration to these recordings.
 
-Publication remains blocked until an authorized local/library copy of the
-upstream 0.8 tarball is inspected, its relevant notices are preserved, and
-its exact files are compared with these copies. If the attribution is tied
-successfully, upstream's `GPLv2` (not `GPLv2+`) calls for GPL-2.0-only, the GPL
-version 2 text, and an aggregate RPM License expression including that license.
-No other theme assets' CC or GPLv2+ licenses are inferred for these two files.
+On December 23, 2026, package owner Boo15mario accepted the upstream 0.8
+CREDITS attribution as sufficient provenance for these two bundled files.
+The release-tarball hash tie was NOT performed; that verification requirement
+was waived by the owner's decision, not satisfied by a comparison.
+
+These files are attributed to The Pidgin developers under `GPLv2`, mapped
+to SPDX `GPL-2.0-only` per SUSE packaging practice (not `GPL-2.0-or-later`).
+The full GPL version 2 text is in `licenses/GPL-2.0-only.txt`, installed as
+RPM license documentation. The complete upstream CREDITS remains packaged
+as evidence. The aggregate RPM License field is `MIT AND GPL-2.0-only`:
+MIT covers code/configuration and login.wav; GPL-2.0-only covers only the
+two freedesktop recordings. No other theme assets' CC or GPLv2+ licenses
+are inferred for these two files. Licensing is cleared by the owner's
+ruling; publication remains subject to the separate waygreet integration gate.
 
 ## Using your own sounds
 

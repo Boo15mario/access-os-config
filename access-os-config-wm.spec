@@ -3,11 +3,11 @@ Version:        0.1.0
 Release:        4%{?dist}
 Summary:        Access OS WM edition session configuration (greetd, MiracleWM defaults)
 
-# MIT covers configuration/code and login.wav only, NOT all bundled sounds.
-# HOLD publication: the reported freedesktop 0.8 copies still need exact
-# release-tarball verification. Its Git CREDITS names The Pidgin developers
-# and GPLv2; after verification include GPL-2.0-only and its full text.
-License:        MIT
+# MIT: code/config and login.wav (Boo15mario's own recording).
+# GPL-2.0-only: system-boot.oga and system-shutdown.oga, credited to
+# The Pidgin developers under GPLv2 in upstream freedesktop 0.8 CREDITS.
+# Owner accepted that evidence on 2026-12-23; see sounds README for waiver.
+License:        MIT AND GPL-2.0-only
 URL:            https://github.com/Boo15mario/access-os-config
 Source0:        %{name}-%{version}.tar.gz
 
@@ -304,6 +304,7 @@ exit 0
 
 %files
 %license wm/usr/share/sounds/access-os/licenses/login.wav-MIT.txt
+%license wm/usr/share/sounds/access-os/licenses/GPL-2.0-only.txt
 %doc wm/usr/share/sounds/access-os/licenses/freedesktop-0.8-CREDITS
 %doc README.md
 %{_datadir}/%{name}/etc/greetd/config.toml
