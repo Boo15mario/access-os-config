@@ -1,0 +1,12 @@
+# Access OS WM edition -- keep the greetd login stack enabled.
+#
+# Fedora's preset policy disables every unit no preset file
+# mentions when systemd applies presets on first boot. The
+# first WM ISO (2026-12-23) enabled greetd and the shutdown
+# sound only with hand-made wants symlinks, and the first-boot
+# preset application deleted them, so greetd never started.
+# Listing the units here makes the enablement survive preset
+# application on live and installed systems alike.
+enable greetd.service
+enable access-os-shutdown-sound.service
+enable waydroid-container.service

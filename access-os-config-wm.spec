@@ -1,6 +1,6 @@
 Name:           access-os-config-wm
 Version:        0.1.0
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Access OS WM edition session configuration (greetd, MiracleWM defaults)
 
 License:        MIT
@@ -65,6 +65,19 @@ restored; an administrator-modified configuration is left in
 place, so installing and removing this package leaves the
 greetd configuration as it was found.
 
+Release 4 ships /usr/lib/systemd/system-preset/
+99-access-os.preset (an owned file, not placed by scriptlet)
+enabling greetd.service, access-os-shutdown-sound.service and
+waydroid-container.service. systemd applies the preset policy
+on first boot and Fedora's presets disable every unit no
+preset file mentions; in the first WM ISO (2026-12-23) that
+deleted the hand-made enablement symlinks and greetd never
+started at boot. Release 4 also corrects the greetd
+configuration note: the live image no longer appends a root
+[initial_session] block either -- it pre-empted the greeter in
+the same smoke test -- so the live image's config.sh now
+writes this same configuration.
+
 This package is built for Access OS, a Fedora Remix. It is not
 provided or supported by the Fedora Project.
 
@@ -97,6 +110,9 @@ install -p -m 0755 wm/usr/libexec/access-os-sound-play \
 install -d %{buildroot}%{_datadir}/%{name}/usr/lib/systemd/system
 install -p -m 0644 wm/usr/lib/systemd/system/access-os-shutdown-sound.service \
     %{buildroot}%{_datadir}/%{name}/usr/lib/systemd/system/
+install -d %{buildroot}%{_presetdir}
+install -p -m 0644 wm/usr/lib/systemd/system-preset/99-access-os.preset \
+    %{buildroot}%{_presetdir}/99-access-os.preset
 
 %post
 # Hardened placement (Hermes review findings #9 and #10).
@@ -295,8 +311,21 @@ exit 0
 %{_datadir}/%{name}/usr/libexec/access-os-greeter-session
 %{_datadir}/%{name}/usr/libexec/access-os-logoff
 %{_datadir}/%{name}/usr/lib/systemd/system/access-os-shutdown-sound.service
+%{_presetdir}/99-access-os.preset
 
 %changelog
+* Wed Dec 23 2026 Boo15mario <alek@boo15mario.com> - 0.1.0-4
+- Ship /usr/lib/systemd/system-preset/99-access-os.preset
+  enabling greetd.service, access-os-shutdown-sound.service
+  and waydroid-container.service, so systemd's first-boot
+  preset policy no longer deletes the login stack's
+  enablement (first WM ISO smoke test, 2026-12-23: the
+  preset application removed the hand-made wants symlinks
+  and greetd never started at boot). Correct the greetd
+  configuration note: the live image no longer appends a
+  root [initial_session] block either -- it pre-empted the
+  greeter in the same smoke test -- and its config.sh now
+  writes this same configuration.
 * Fri Dec 18 2026 Alek Don Balaberda <alek@boo15mario.com> - 0.1.0-3
 - Fix Hermes review findings. Remove the [initial_session]
   root/sleep-infinity block from the packaged greetd config (it
