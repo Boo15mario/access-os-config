@@ -51,3 +51,52 @@ packages are still being packaged; this repository remains the source
 of truth for their contents. Once an `access-os-config-wm` package
 exists in the boo15mario/access-os COPR, the image will install the
 files from the package instead.
+
+## The access-os command and the configuration system
+
+Everything the hotkeys do is also an `access-os` command, and the
+hotkeys call the command, so the key, the menu and the terminal can
+never drift apart:
+
+* `access-os hotkeys` -- the hotkey reference as a GTK list Orca
+  can read (Super+K); `--text` prints the same data
+  (`wm/usr/share/access-os/wm/hotkeys.txt`).
+* `access-os lock` -- waylock.
+* `access-os toggle <do-not-disturb|stay-awake|night-light>` --
+  mode toggles with flag-file state under
+  `~/.local/state/access-os/toggles/`; `toggle enabled <name>`
+  answers by exit code for scripts.
+* `access-os notice <time|date|battery>` -- spoken status readouts.
+* `access-os config restore|migrate` -- restore the shipped
+  MiracleWM default (keeping a `.bak.<timestamp>` copy) and run
+  pending config migrations.
+
+Keybinds are organised in planes: Super is the system,
+Super+Shift applications, Super+Ctrl panels and session actions,
+Super+Ctrl+Alt notices and toggles. Existing keys are never moved
+or shadowed to make room (Super+Shift+P stays MiracleWM's
+pin-to-workspace toggle, so the process viewer is on
+Super+Shift+M).
+
+Configuration discipline, adapted from Omarchy: the package-owned
+default lives at
+`wm/usr/share/access-os/wm/defaults/miracle-wm/config.yaml`
+(installed under `/usr/share/access-os/wm/`, never user-edited);
+`/etc/skel` seeds the user's own copy; updates reach existing
+users through migrations in
+`wm/usr/share/access-os/wm/migrations/`, run at session start by
+`access-os-wm-migrate`. A migration only ever replaces a file that
+is still byte-identical to the default it supersedes, and keeps a
+timestamped backup. The full discipline is documented in
+`wm/usr/share/access-os/wm/README.md`.
+
+Capability notes from the 2026-12-26 checks (live guest evidence,
+MiracleWM 0.13 / Mir 2.32): the magnifier is a built-in MiracleWM
+feature and is configured, off by default, in the shipped config;
+both screencopy protocols are advertised; there is no
+idle-notification protocol, so idle-triggered locking is not
+wired; Mir exposes no gamma control, so the night-light toggle
+records state without applying a colour shift yet; unified
+clipboard keys are not bound (MiracleWM binds keys to commands
+only -- the virtual-keyboard protocol Mir advertises is the
+possible future route, unproven).

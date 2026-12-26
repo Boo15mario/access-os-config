@@ -1,0 +1,59 @@
+#!/bin/bash
+# access-os-wm-migrate -- run pending Access OS WM config migrations.
+#
+# Modelled on Omarchy's update migrations: when a release changes
+# the session configuration, a migration script under
+# /usr/share/access-os/wm/migrations/ carries existing users'
+# configuration forward, instead of the change only reaching fresh
+# installs. This runner is started once per session from the shipped
+# MiracleWM configuration (a startup_apps one-shot) and can also be
+# run by hand with `access-os config migrate`.
+#
+# Contract (see /usr/share/access-os/wm/migrations/README.md):
+#   * Migrations are executable files named NNNNNNNN-<slug>.sh and
+#     run in filename order, each at most once per user.
+#   * A migration that exits 0 is recorded in
+#     ~/.local/state/access-os/wm/migrations.done and never runs
+#     again for this user. A non-zero exit leaves it pending; it is
+#     retried next session and the failure is logged.
+#   * Migrations must be idempotent and must never destroy a
+#     user-modified file: the established pattern is to replace a
+#     file only when it is byte-identical to the shipped default it
+#     supersedes, keeping the old one as <file>.bak.<timestamp>.
+#   * Everything is logged to
+#     ~/.local/state/access-os/wm/migrate.log.
+#
+# The runner never fails its caller: it always exits 0.
+
+set -u
+
+MIGRATIONS_DIR=/usr/share/access-os/wm/migrations
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/access-os/wm"
+DONE_FILE="$STATE_DIR/migrations.done"
+LOG_FILE="$STATE_DIR/migrate.log"
+
+mkdir -p "$STATE_DIR" 2>/dev/null || exit 0
+touch "$DONE_FILE" 2>/dev/null || exit 0
+
+log() {
+    printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG_FILE" 2>/dev/null || :
+}
+
+[ -d "$MIGRATIONS_DIR" ] || exit 0
+
+for _mig in "$MIGRATIONS_DIR"/[0-9]*.sh; do
+    [ -e "$_mig" ] || continue
+    _id=$(basename "$_mig")
+    if grep -qx "$_id" "$DONE_FILE" 2>/dev/null; then
+        continue
+    fi
+    log "running $_id"
+    if ACCESS_OS_MIGRATION_ID="$_id" bash "$_mig" >> "$LOG_FILE" 2>&1; then
+        echo "$_id" >> "$DONE_FILE"
+        log "done $_id"
+    else
+        log "FAILED $_id (exit $?); left pending"
+    fi
+done
+
+exit 0

@@ -1,6 +1,6 @@
 Name:           access-os-config-wm
 Version:        0.1.0
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Access OS WM edition session configuration (greetd, MiracleWM defaults)
 
 # MIT: code/config and login.wav (Boo15mario's own recording).
@@ -82,6 +82,25 @@ configuration note: the live image no longer appends a root
 the same smoke test -- so the live image's config.sh now
 writes this same configuration.
 
+Release 5 adds the access-os command and the configuration
+system under /usr/share/access-os/wm. The MiracleWM default
+gains keybinding planes (Super: system, Super+Shift:
+applications, Super+Ctrl: panels and session actions,
+Super+Ctrl+Alt: notices and toggles) and a documented
+magnifier section, shipped disabled. The access-os command
+provides the hotkey reference (a GTK list on Super+K), the
+session lock, the do-not-disturb, stay-awake and night-light
+toggles with flag-file state, spoken time, date and battery
+notices, and the config restore and migrate subcommands; the
+hotkeys call the same commands. The shipped default also
+lives at /usr/share/access-os/wm/defaults/miracle-wm/
+config.yaml as the restore source, and update migrations
+under /usr/share/access-os/wm/migrations carry existing
+users' configuration forward: migration 2026122601 upgrades
+a home still on the unmodified pre-Release-5 default (the
+same sha256 the scriptlet's legacy fallback records) and
+leaves user-modified configurations untouched.
+
 This package is built for Access OS, a Fedora Remix. It is not
 provided or supported by the Fedora Project.
 
@@ -110,7 +129,23 @@ install -d %{buildroot}%{_datadir}/%{name}/usr/libexec
 install -p -m 0755 wm/usr/libexec/access-os-sound-play \
                    wm/usr/libexec/access-os-greeter-session \
                    wm/usr/libexec/access-os-logoff \
+                   wm/usr/libexec/access-os-hotkeys \
+                   wm/usr/libexec/access-os-wm-migrate \
     %{buildroot}%{_datadir}/%{name}/usr/libexec/
+install -d %{buildroot}%{_datadir}/%{name}/usr/bin
+install -p -m 0755 wm/usr/bin/access-os \
+    %{buildroot}%{_datadir}/%{name}/usr/bin/access-os
+install -d %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm/defaults/miracle-wm
+install -d %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm/migrations
+install -p -m 0644 wm/usr/share/access-os/wm/README.md \
+                   wm/usr/share/access-os/wm/hotkeys.txt \
+    %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm/
+install -p -m 0644 wm/usr/share/access-os/wm/defaults/miracle-wm/config.yaml \
+    %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm/defaults/miracle-wm/config.yaml
+install -p -m 0644 wm/usr/share/access-os/wm/migrations/README.md \
+    %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm/migrations/README.md
+install -p -m 0755 wm/usr/share/access-os/wm/migrations/2026122601-upgrade-legacy-default.sh \
+    %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm/migrations/2026122601-upgrade-legacy-default.sh
 install -d %{buildroot}%{_datadir}/%{name}/usr/lib/systemd/system
 install -p -m 0644 wm/usr/lib/systemd/system/access-os-shutdown-sound.service \
     %{buildroot}%{_datadir}/%{name}/usr/lib/systemd/system/
@@ -236,10 +271,22 @@ for _s in system-boot.oga login.wav system-shutdown.oga README.md; do
     _aocwm_place "%{_datadir}/%{name}/usr/share/sounds/access-os/$_s" \
                  "/usr/share/sounds/access-os/$_s" 0644
 done
-for _s in access-os-sound-play access-os-greeter-session access-os-logoff; do
+for _s in access-os-sound-play access-os-greeter-session access-os-logoff access-os-hotkeys access-os-wm-migrate; do
     _aocwm_place "%{_datadir}/%{name}/usr/libexec/$_s" \
                  "/usr/libexec/$_s" 0755
 done
+_aocwm_place "%{_datadir}/%{name}/usr/bin/access-os" \
+             "/usr/bin/access-os" 0755
+for _s in README.md hotkeys.txt; do
+    _aocwm_place "%{_datadir}/%{name}/usr/share/access-os/wm/$_s" \
+                 "/usr/share/access-os/wm/$_s" 0644
+done
+_aocwm_place %{_datadir}/%{name}/usr/share/access-os/wm/defaults/miracle-wm/config.yaml \
+             /usr/share/access-os/wm/defaults/miracle-wm/config.yaml 0644
+_aocwm_place %{_datadir}/%{name}/usr/share/access-os/wm/migrations/README.md \
+             /usr/share/access-os/wm/migrations/README.md 0644
+_aocwm_place %{_datadir}/%{name}/usr/share/access-os/wm/migrations/2026122601-upgrade-legacy-default.sh \
+             /usr/share/access-os/wm/migrations/2026122601-upgrade-legacy-default.sh 0755
 _aocwm_place %{_datadir}/%{name}/usr/lib/systemd/system/access-os-shutdown-sound.service \
              /usr/lib/systemd/system/access-os-shutdown-sound.service 0644
 mkdir -p /etc/systemd/system/multi-user.target.wants || :
@@ -292,7 +339,15 @@ if [ $1 -eq 0 ]; then
     rm -f /usr/lib/systemd/system/access-os-shutdown-sound.service || :
     rm -f /usr/libexec/access-os-sound-play \
           /usr/libexec/access-os-greeter-session \
-          /usr/libexec/access-os-logoff || :
+          /usr/libexec/access-os-logoff \
+          /usr/libexec/access-os-hotkeys \
+          /usr/libexec/access-os-wm-migrate || :
+    rm -f /usr/bin/access-os || :
+    rm -f /usr/share/access-os/wm/README.md \
+          /usr/share/access-os/wm/hotkeys.txt \
+          /usr/share/access-os/wm/defaults/miracle-wm/config.yaml \
+          /usr/share/access-os/wm/migrations/README.md \
+          /usr/share/access-os/wm/migrations/2026122601-upgrade-legacy-default.sh || :
     rm -f /usr/share/sounds/access-os/system-boot.oga \
           /usr/share/sounds/access-os/login.wav \
           /usr/share/sounds/access-os/system-shutdown.oga \
@@ -317,10 +372,37 @@ exit 0
 %{_datadir}/%{name}/usr/libexec/access-os-sound-play
 %{_datadir}/%{name}/usr/libexec/access-os-greeter-session
 %{_datadir}/%{name}/usr/libexec/access-os-logoff
+%{_datadir}/%{name}/usr/libexec/access-os-hotkeys
+%{_datadir}/%{name}/usr/libexec/access-os-wm-migrate
+%{_datadir}/%{name}/usr/bin/access-os
+%{_datadir}/%{name}/usr/share/access-os/wm/README.md
+%{_datadir}/%{name}/usr/share/access-os/wm/hotkeys.txt
+%{_datadir}/%{name}/usr/share/access-os/wm/defaults/miracle-wm/config.yaml
+%{_datadir}/%{name}/usr/share/access-os/wm/migrations/README.md
+%{_datadir}/%{name}/usr/share/access-os/wm/migrations/2026122601-upgrade-legacy-default.sh
 %{_datadir}/%{name}/usr/lib/systemd/system/access-os-shutdown-sound.service
 %{_presetdir}/99-access-os.preset
 
 %changelog
+* Sat Dec 26 2026 Boo15mario <alek@boo15mario.com> - 0.1.0-5
+- MiracleWM keybinding planes in the shipped default (Super:
+  system, Super+Shift: applications, Super+Ctrl: panels,
+  Super+Ctrl+Alt: notices and toggles); Super+K opens a GTK
+  hotkey reference list a screen reader can read. Existing
+  keys are never moved or shadowed (the process viewer is
+  on Super+Shift+M because Super+Shift+P is MiracleWM's
+  pin-to-workspace toggle).
+- access-os command: hotkeys, lock, toggle (do-not-disturb,
+  stay-awake, night-light), notice (time, date, battery) and
+  config restore / migrate subcommands; hotkeys call the
+  same commands.
+- Configuration discipline under /usr/share/access-os/wm:
+  package-owned defaults, restore with timestamped .bak
+  backups, and an update-migrations mechanism; migration
+  2026122601 upgrades installs still on the unmodified
+  legacy default and leaves user-modified configs alone.
+- MiracleWM magnifier section documented in the default
+  config, shipped disabled (Super+Esc toggles the lens).
 * Wed Dec 23 2026 Boo15mario <alek@boo15mario.com> - 0.1.0-4
 - Ship /usr/lib/systemd/system-preset/99-access-os.preset
   enabling greetd.service, access-os-shutdown-sound.service
