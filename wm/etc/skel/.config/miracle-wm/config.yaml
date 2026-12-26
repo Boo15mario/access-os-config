@@ -1,16 +1,48 @@
 # Access OS WM edition -- default MiracleWM session configuration.
 #
-# Modelled on the configuration staged for the Orca-tested GTK shell
-# prototype (Fedora 45 Miracle spin, miracle-wm 0.11, tested
-# 2026-12-17): same stock keys and values, with these changes --
+# This is YOUR copy: it was seeded from the shipped default when your
+# account was created, and MiracleWM reads it as
+# ~/.config/miracle-wm/config.yaml. Edit it freely -- package updates
+# never overwrite your copy. The package-owned default it came from
+# is /usr/share/access-os/wm/defaults/miracle-wm/config.yaml;
+# `access-os config restore` puts a fresh copy of that default back
+# here, keeping this version as config.yaml.bak.<timestamp>.
+# Session-start migrations (access-os-wm-migrate) only ever replace
+# this file when it is still byte-identical to a shipped default.
 #
+# The keybinds follow the Access OS keybinding planes, adapted from
+# Omarchy's system (see /usr/share/access-os/wm/README.md):
+#
+#   Super + key            the system: windows, workspaces, layouts,
+#                          the launcher, the terminal, the hotkey
+#                          reference.
+#   Super + Shift + key    applications: the component windows
+#                          (mixer, tray, processes). Two session
+#                          binds predate the planes and stay here:
+#                          lock (Super+Shift+L) and log off
+#                          (Super+Shift+E). The canonical lock bind
+#                          is Super+Ctrl+L; both work.
+#   Super + Ctrl + key     panels and session actions: lock, the
+#                          clipboard-history panel, the notification
+#                          panel.
+#   Super + Ctrl + Alt     notices and toggles: spoken status
+#                          readouts (time, battery) and the mode
+#                          toggles (do-not-disturb, stay-awake,
+#                          night-light), all through the access-os
+#                          CLI so the key, the menu and the terminal
+#                          command do exactly the same thing.
+#
+# Rules for adding keys (from Omarchy, adopted unchanged): pick the
+# plane by what the key does; never move an existing key to make
+# room; adding Alt makes a variant of the same thing, never an
+# unrelated action.
+#
+# Session notes:
 #   * The stock shell is NOT started. DankMaterialShell (QuickShell)
 #     is launched by the stock config from startup_apps via
 #     /usr/libexec/miracle-wm-dms-session and exposes no AT-SPI tree
 #     at all (its bar, dock and launcher are silent to Orca). The
-#     Access OS GTK shell (wayshell) replaces it, and the two DMS
-#     custom_actions (Super+D spotlight, Super+Shift+E powermenu)
-#     go away with it.
+#     Access OS GTK shell (wayshell) replaces it.
 #   * The wayshell panel needs gtk4-layer-shell initialised from
 #     Python, which only works with the LD_PRELOAD form below
 #     (prototype finding, 2026-12-17).
@@ -20,12 +52,12 @@
 #     component packages (see the WM-EDITION.md packaging table in
 #     Boo15mario/access-os).
 #   * Orca autostarts with the session.
-#   * Session sounds (2026-12-18): a login sound at session start
-#     (a startup_apps one-shot running access-os-sound-play) and a
-#     Super+Shift+E log-off action (access-os-logoff) that plays
-#     the shutdown sound before ending the session. The matching
-#     boot sound (at the greeter) and shutdown sound (a systemd
-#     service) live in access-os-config-wm, not in this file.
+#   * Session sounds: a login sound at session start (a startup_apps
+#     one-shot running access-os-sound-play) and a Super+Shift+E
+#     log-off action (access-os-logoff) that plays the shutdown
+#     sound before ending the session. The matching boot sound (at
+#     the greeter) and shutdown sound (a systemd service) live in
+#     access-os-config-wm, not in this file.
 #   * Volume/brightness keys change the level with wpctl /
 #     brightnessctl and announce the new level through wayosd
 #     (visual overlay + speech-dispatcher announcement). The command
@@ -43,6 +75,21 @@ outer_gaps:
   y: 20
 resize_jump: 50
 
+# Magnifier (MiracleWM 0.13 built-in accessibility feature): a lens
+# around the pointer. Off by default; the built-in keybinds are
+# Super+Esc (toggle), Super+= / Super+- (zoom in / out) and
+# Super+Shift+= / Super+Shift+- (lens larger / smaller). Facility
+# verified present in the shipped 0.13.0 binary and config schema
+# (capability check, 2026-12-26); it is a pointer-centred lens, not
+# a full-screen zoom.
+magnifier:
+  enabled: false
+  scale: 1.5
+  scale_increment: 0.25
+  width: 500
+  height: 500
+  size_increment: 25
+
 default_action_overrides:
   - name: toggle_floating
     action: down
@@ -52,6 +99,7 @@ default_action_overrides:
     key: KEY_SPACE
 
 custom_actions:
+  # --- Super plane: the system -------------------------------------
   # Access OS launcher (wayshell). Super+A -- Super+D was the silent
   # DMS spotlight bind; A is free and was the bind the prototype
   # verified end to end with Orca.
@@ -66,7 +114,39 @@ custom_actions:
     modifiers:
       - primary
     key: KEY_ENTER
-  # Lock the session (waylock).
+  # Hotkey reference (access-os CLI -> GTK list Orca can read).
+  - command: access-os hotkeys
+    action: down
+    modifiers:
+      - primary
+    key: KEY_K
+
+  # --- Super+Shift plane: applications ------------------------------
+  # Volume mixer window (wayvol).
+  - command: wayvol
+    action: down
+    modifiers:
+      - primary
+      - shift
+    key: KEY_V
+  # Tray / status window (waytray client; the daemon autostarts).
+  - command: waytray
+    action: down
+    modifiers:
+      - primary
+      - shift
+    key: KEY_T
+  # Process viewer (procwatch). Super+Shift+M (monitor):
+  # Super+Shift+P is MiracleWM's built-in pin-to-workspace toggle
+  # and existing keys are never moved or shadowed.
+  - command: procwatch
+    action: down
+    modifiers:
+      - primary
+      - shift
+    key: KEY_M
+  # Lock the session (waylock). Grandfathered bind from before the
+  # planes; the canonical lock bind is Super+Ctrl+L below. Both work.
   - command: waylock
     action: down
     modifiers:
@@ -76,13 +156,78 @@ custom_actions:
   # Log off (access-os-logoff). Super+Shift+E was the stock DMS
   # powermenu bind, freed when DMS went away. The action plays the
   # shutdown sound (the same sound as system shutdown), then ends
-  # the session.
+  # the session. Grandfathered on this plane for the same reason.
   - command: /usr/libexec/access-os-logoff
     action: down
     modifiers:
       - primary
       - shift
     key: KEY_E
+
+  # --- Super+Ctrl plane: panels and session actions -----------------
+  # Lock the session, via the access-os CLI (the same path the menu
+  # and the terminal use).
+  - command: access-os lock
+    action: down
+    modifiers:
+      - primary
+      - ctrl
+    key: KEY_L
+  # Clipboard history panel (wayclip client).
+  - command: wayclip
+    action: down
+    modifiers:
+      - primary
+      - ctrl
+    key: KEY_V
+  # Notification panel / history (waynotify client).
+  - command: waynotify-client
+    action: down
+    modifiers:
+      - primary
+      - ctrl
+    key: KEY_N
+
+  # --- Super+Ctrl+Alt plane: notices and toggles --------------------
+  # Spoken notices (access-os CLI; printed and spoken).
+  - command: access-os notice time
+    action: down
+    modifiers:
+      - primary
+      - ctrl
+      - alt
+    key: KEY_T
+  - command: access-os notice battery
+    action: down
+    modifiers:
+      - primary
+      - ctrl
+      - alt
+    key: KEY_B
+  # Mode toggles (access-os CLI; flag-file state, spoken result).
+  - command: access-os toggle do-not-disturb
+    action: down
+    modifiers:
+      - primary
+      - ctrl
+      - alt
+    key: KEY_D
+  - command: access-os toggle stay-awake
+    action: down
+    modifiers:
+      - primary
+      - ctrl
+      - alt
+    key: KEY_A
+  - command: access-os toggle night-light
+    action: down
+    modifiers:
+      - primary
+      - ctrl
+      - alt
+    key: KEY_N
+
+  # --- No-modifier device keys --------------------------------------
   # Volume up / down / mute, announced by wayosd.
   - command: sh -c 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+; wayosd volume $(wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk "{printf \"%d\", \$2*100}")'
     action: down
@@ -107,6 +252,12 @@ custom_actions:
     key: KEY_BRIGHTNESSDOWN
 
 startup_apps:
+  # Config migrations (access-os-wm-migrate): applies any pending
+  # update migrations from /usr/share/access-os/wm/migrations/ once
+  # per session start; a fast no-op when there are none. One-shot --
+  # it must not restart.
+  - command: /usr/libexec/access-os-wm-migrate
+    restart_on_death: false
   # Access OS panel (wayshell). The LD_PRELOAD form is required for
   # gtk4-layer-shell to initialise from Python; without it the panel
   # silently degrades to a plain tiled window (prototype finding).
