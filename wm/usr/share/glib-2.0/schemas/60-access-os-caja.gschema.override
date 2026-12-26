@@ -1,0 +1,22 @@
+# Access OS WM edition -- Caja desktop defaults.
+#
+# Caja is the WM edition's file manager, never its desktop
+# handler: this session has no desktop-icons concept. Upstream
+# Caja already refuses to manage the desktop outside a MATE
+# session (init_desktop in caja-application.c: "do not manage
+# desktop when running as root or on other desktops unless
+# forced"), and both of its launch entries (caja-folder-handler,
+# caja-browser) pass --no-desktop. These overrides are the
+# preference-level belt to that braces: the MATE background key
+# Caja itself consults before opening a desktop window is off,
+# and every desktop icon Caja could draw is hidden, so even a
+# forced desktop would show nothing.
+[org.mate.background]
+show-desktop-icons=false
+
+[org.mate.caja.desktop]
+home-icon-visible=false
+computer-icon-visible=false
+trash-icon-visible=false
+volumes-visible=false
+network-icon-visible=false

@@ -29,6 +29,14 @@ describe different default sessions and must not overwrite each other.
   QuickShell/DankMaterialShell shell, the session daemons (waytray,
   waynotify, waysounds), Orca autostart, and the accessible keybinds
   (Super+A launcher; volume/brightness keys announce through wayosd).
+- `usr/share/applications/mimeapps.list` — the WM session's
+  system default applications: folders open in Caja (MATE's
+  file manager, the edition's file manager) via
+  caja-folder-handler.
+- `usr/share/glib-2.0/schemas/60-access-os-caja.gschema.override`
+  — Caja never draws desktop icons in the WM session
+  (show-desktop-icons off; every Caja desktop icon hidden).
+  Caja is the file manager, never the desktop handler.
 - `usr/share/sounds/access-os/` — the session sounds: `system-boot.oga`
   (boot, at the greeter), `login.wav` (session start; Alek's own
   sound from this repository's `etc/access-os/sounds/`), and

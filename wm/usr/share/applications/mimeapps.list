@@ -1,0 +1,13 @@
+# Access OS WM edition -- system default applications.
+#
+# Placed at /usr/share/applications/mimeapps.list by the
+# access-os-config-wm package: the system-level default layer of
+# the XDG mimeapps stack (a user's own ~/.config/mimeapps.list
+# still wins). Caja (MATE's file manager) is the WM edition's
+# file manager (Alek's Stage E decision, 2026-12-26); its folder
+# handler is the desktop entry that claims these types, and it
+# already launches with --no-desktop, so opening a folder never
+# makes Caja draw a desktop in the WM session.
+[Default Applications]
+inode/directory=caja-folder-handler.desktop
+application/x-mate-saved-search=caja-folder-handler.desktop

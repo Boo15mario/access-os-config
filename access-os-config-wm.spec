@@ -1,6 +1,6 @@
 Name:           access-os-config-wm
 Version:        0.1.0
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Access OS WM edition session configuration (greetd, MiracleWM defaults)
 
 # MIT: code/config and login.wav (Boo15mario's own recording).
@@ -101,6 +101,22 @@ a home still on the unmodified pre-Release-5 default (the
 same sha256 the scriptlet's legacy fallback records) and
 leaves user-modified configurations untouched.
 
+Release 6 makes Caja (MATE's file manager) the WM edition's
+default file manager (Alek's Stage E decision, 2026-12-26).
+Two compositor-agnostic defaults ship: a system mimeapps.list
+(/usr/share/applications/mimeapps.list) naming
+caja-folder-handler as the default handler for inode/directory
+and application/x-mate-saved-search, and a GSettings override
+(/usr/share/glib-2.0/schemas/60-access-os-caja.gschema.override)
+keeping Caja from ever drawing desktop icons in the WM session
+(the org.mate.background show-desktop-icons key Caja itself
+consults is off, and every Caja desktop icon is hidden). The
+post-install scriptlet places both files and recompiles the
+GSettings schemas; the erase scriptlet removes them and
+recompiles again. The file-manager keybinding is deliberately
+not part of this release: the edition is moving to a shared
+Hyprland configuration, and the binding lands there.
+
 This package is built for Access OS, a Fedora Remix. It is not
 provided or supported by the Fedora Project.
 
@@ -152,6 +168,12 @@ install -p -m 0644 wm/usr/lib/systemd/system/access-os-shutdown-sound.service \
 install -d %{buildroot}%{_presetdir}
 install -p -m 0644 wm/usr/lib/systemd/system-preset/99-access-os.preset \
     %{buildroot}%{_presetdir}/99-access-os.preset
+install -d %{buildroot}%{_datadir}/%{name}/usr/share/applications
+install -p -m 0644 wm/usr/share/applications/mimeapps.list \
+    %{buildroot}%{_datadir}/%{name}/usr/share/applications/mimeapps.list
+install -d %{buildroot}%{_datadir}/%{name}/usr/share/glib-2.0/schemas
+install -p -m 0644 wm/usr/share/glib-2.0/schemas/60-access-os-caja.gschema.override \
+    %{buildroot}%{_datadir}/%{name}/usr/share/glib-2.0/schemas/60-access-os-caja.gschema.override
 
 %post
 # Hardened placement (Hermes review findings #9 and #10).
@@ -289,6 +311,11 @@ _aocwm_place %{_datadir}/%{name}/usr/share/access-os/wm/migrations/2026122601-up
              /usr/share/access-os/wm/migrations/2026122601-upgrade-legacy-default.sh 0755
 _aocwm_place %{_datadir}/%{name}/usr/lib/systemd/system/access-os-shutdown-sound.service \
              /usr/lib/systemd/system/access-os-shutdown-sound.service 0644
+_aocwm_place %{_datadir}/%{name}/usr/share/applications/mimeapps.list \
+             /usr/share/applications/mimeapps.list 0644
+_aocwm_place %{_datadir}/%{name}/usr/share/glib-2.0/schemas/60-access-os-caja.gschema.override \
+             /usr/share/glib-2.0/schemas/60-access-os-caja.gschema.override 0644
+glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || :
 mkdir -p /etc/systemd/system/multi-user.target.wants || :
 _aocwm_link=/etc/systemd/system/multi-user.target.wants/access-os-shutdown-sound.service
 rm -f "$_aocwm_link" 2>/dev/null || :
@@ -352,6 +379,9 @@ if [ $1 -eq 0 ]; then
           /usr/share/sounds/access-os/login.wav \
           /usr/share/sounds/access-os/system-shutdown.oga \
           /usr/share/sounds/access-os/README.md || :
+    rm -f /usr/share/applications/mimeapps.list || :
+    rm -f /usr/share/glib-2.0/schemas/60-access-os-caja.gschema.override || :
+    glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || :
     rm -f "$_aocwm_state" || :
     systemctl daemon-reload || :
 fi
@@ -382,8 +412,19 @@ exit 0
 %{_datadir}/%{name}/usr/share/access-os/wm/migrations/2026122601-upgrade-legacy-default.sh
 %{_datadir}/%{name}/usr/lib/systemd/system/access-os-shutdown-sound.service
 %{_presetdir}/99-access-os.preset
+%{_datadir}/%{name}/usr/share/applications/mimeapps.list
+%{_datadir}/%{name}/usr/share/glib-2.0/schemas/60-access-os-caja.gschema.override
 
 %changelog
+* Sat Dec 26 2026 Boo15mario <alek@boo15mario.com> - 0.1.0-6
+- Caja is the WM edition's default file manager (Stage E
+  decision): a system mimeapps.list defaults inode/directory
+  and application/x-mate-saved-search to caja-folder-handler,
+  and a GSettings override keeps Caja from drawing desktop
+  icons in the WM session (it is the file manager, never the
+  desktop handler). No keybinding yet: the edition is moving
+  to a shared Hyprland configuration and the file-manager
+  binding lands there.
 * Sat Dec 26 2026 Boo15mario <alek@boo15mario.com> - 0.1.0-5
 - MiracleWM keybinding planes in the shipped default (Super:
   system, Super+Shift: applications, Super+Ctrl: panels,
