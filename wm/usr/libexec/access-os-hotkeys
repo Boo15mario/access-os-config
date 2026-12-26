@@ -1,0 +1,104 @@
+#!/usr/bin/python3
+# access-os-hotkeys -- the Access OS WM hotkey reference window.
+#
+# Super+K in Omarchy shows the hotkeys on screen as a visual
+# overlay. An overlay is exactly what a screen-reader user cannot
+# use, so ours is a plain GTK window with a real list: every row is
+# a focusable, labelled list item, and Orca reads the keys and the
+# description line by line -- the same pattern the wayshell launcher
+# prototype proved on 2026-12-17 (18 named AT-SPI items, where the
+# QuickShell shell exposed none).
+#
+# The content comes from /usr/share/access-os/wm/hotkeys.txt, the
+# same file `access-os hotkeys --text` prints, so the window, the
+# terminal and the documentation cannot drift apart. Format per
+# line:  KEYS <TAB> DESCRIPTION   (# starts a comment, blank lines
+# are ignored; a line without a tab is a section heading).
+
+import os
+import sys
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gtk  # noqa: E402
+
+HOTKEYS_FILE = "/usr/share/access-os/wm/hotkeys.txt"
+
+
+def load_rows():
+    rows = []
+    try:
+        with open(HOTKEYS_FILE, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.rstrip("\n")
+                if not line or line.startswith("#"):
+                    continue
+                if "\t" in line:
+                    keys, desc = line.split("\t", 1)
+                    rows.append((keys.strip(), desc.strip()))
+                else:
+                    rows.append((None, line.strip()))
+    except OSError as exc:
+        rows.append((None, f"Could not read {HOTKEYS_FILE}: {exc}"))
+    return rows
+
+
+class HotkeysWindow(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Access OS hotkeys")
+        self.set_default_size(640, 520)
+
+        listbox = Gtk.ListBox()
+        listbox.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        listbox.get_accessible().set_label("Hotkey reference list")
+
+        for keys, desc in load_rows():
+            row = Gtk.ListBoxRow()
+            if keys is None:
+                label = Gtk.Label(label=desc, xalign=0)
+                label.add_css_class("heading")
+                row.set_child(label)
+                row.set_selectable(False)
+            else:
+                box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,
+                              spacing=18)
+                keys_label = Gtk.Label(label=keys, xalign=0)
+                keys_label.set_size_request(230, -1)
+                keys_label.add_css_class("monospace")
+                desc_label = Gtk.Label(label=desc, xalign=0)
+                desc_label.set_hexpand(True)
+                box.append(keys_label)
+                box.append(desc_label)
+                row.set_child(box)
+                # What Orca announces when the row is focused.
+                row.get_accessible().set_label(f"{keys}: {desc}")
+            listbox.append(row)
+
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_child(listbox)
+        scroller.set_vexpand(True)
+        self.set_child(scroller)
+
+        # Keyboard: Escape or q closes; the list itself is driven
+        # with the arrow keys and Tab like any GTK list.
+        keyctl = Gtk.EventControllerKey()
+        keyctl.connect("key-pressed", self._on_key)
+        self.add_controller(keyctl)
+
+    def _on_key(self, _ctl, keyval, _code, _state):
+        if keyval in (Gtk.KEY_Escape if hasattr(Gtk, "KEY_Escape") else 65307,):
+            self.close()
+            return True
+        return False
+
+
+def main():
+    app = Gtk.Application(application_id="org.accessos.Hotkeys")
+    app.connect("activate",
+                lambda a: HotkeysWindow(a).present())
+    return app.run(sys.argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

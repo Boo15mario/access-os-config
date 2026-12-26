@@ -1,0 +1,311 @@
+#!/bin/bash
+# access-os -- the Access OS WM edition command namespace.
+#
+# Everything the hotkeys and the menus do in the WM edition is also
+# a subcommand here, and the hotkeys and menus call THIS script, so
+# the key, the menu entry and the terminal command can never drift
+# apart. (The pattern is Omarchy's `omarchy` CLI, adopted because a
+# terminal is the most accessible surface a screen-reader user has:
+# one documented namespace makes the whole edition scriptable,
+# supportable and testable.)
+#
+# Subcommands:
+#   access-os hotkeys [--text]     the hotkey reference (GTK list,
+#                                  or plain text with --text)
+#   access-os lock                 lock the session (waylock)
+#   access-os toggle <name> [on|off|status]
+#                                  flip or set a mode toggle:
+#                                  do-not-disturb, stay-awake,
+#                                  night-light. State is a flag file
+#                                  under ~/.local/state/access-os/
+#                                  toggles/ and can be queried from
+#                                  scripts (see `toggle enabled`).
+#   access-os toggle enabled <name>
+#                                  exit 0 if the toggle is on, 1 if
+#                                  off (no output; for scripts).
+#   access-os notice <time|date|battery>
+#                                  print a status readout and speak
+#                                  it (speech-dispatcher).
+#   access-os config restore       replace ~/.config/miracle-wm/
+#                                  config.yaml with the shipped
+#                                  default, keeping the old one as
+#                                  config.yaml.bak.<timestamp>.
+#   access-os config migrate       run pending config migrations
+#                                  now (they also run automatically
+#                                  at session start).
+#
+# Toggle state contract: the flag files are the state. Components
+# read them; this script is the only writer. Announcing a change is
+# done through the same speech path as the notices (spd-say).
+#
+# Known limits (capability checks, 2026-12-26, recorded in
+# /usr/share/access-os/wm/README.md):
+#   * night-light records the toggle but cannot apply a colour
+#     shift yet: Mir exposes no gamma-control protocol to clients,
+#     so there is nothing for a tool to drive. The toggle says so
+#     when switched on.
+#   * stay-awake holds a logind idle inhibition while on; Mir's own
+#     idle timeout is a compositor server option and no idle-notify
+#     protocol is exposed, so nothing in this stack auto-locks on
+#     idle today either way.
+#   * do-not-disturb is honoured by consumers of the flag file;
+#     waynotify integration is the next step (see README).
+
+set -u
+
+AOS_SHARE=/usr/share/access-os/wm
+AOS_DEFAULTS=$AOS_SHARE/defaults
+AOS_HOTKEYS_TEXT=$AOS_SHARE/hotkeys.txt
+AOS_HOTKEYS_GUI=/usr/libexec/access-os-hotkeys
+AOS_MIGRATE=/usr/libexec/access-os-wm-migrate
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/access-os"
+TOGGLE_DIR="$STATE_DIR/toggles"
+
+say() {
+    # Speak through speech-dispatcher when it is available; never
+    # fail the caller over speech.
+    if command -v spd-say >/dev/null 2>&1; then
+        spd-say "$1" >/dev/null 2>&1 &
+    fi
+    return 0
+}
+
+announce() {
+    # Print for the terminal, speak for the session.
+    printf '%s\n' "$1"
+    say "$1"
+}
+
+usage() {
+    cat >&2 <<'EOF'
+Usage: access-os <command> ...
+  hotkeys [--text]            hotkey reference (GTK list or text)
+  lock                        lock the session (waylock)
+  toggle <name> [on|off|status]
+                              do-not-disturb | stay-awake | night-light
+  toggle enabled <name>       exit 0 if on, 1 if off (for scripts)
+  notice <time|date|battery>  spoken status readout
+  config restore              restore the shipped MiracleWM default
+  config migrate              run pending config migrations now
+EOF
+}
+
+# ------------------------------------------------------------------
+# hotkeys
+cmd_hotkeys() {
+    case "${1:-}" in
+        --text|text)
+            cat "$AOS_HOTKEYS_TEXT"
+            ;;
+        "")
+            if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -x "$AOS_HOTKEYS_GUI" ]; then
+                exec "$AOS_HOTKEYS_GUI"
+            fi
+            cat "$AOS_HOTKEYS_TEXT"
+            ;;
+        *)
+            echo "access-os hotkeys: unknown option '$1'" >&2
+            return 2
+            ;;
+    esac
+}
+
+# ------------------------------------------------------------------
+# lock
+cmd_lock() {
+    exec waylock
+}
+
+# ------------------------------------------------------------------
+# toggles
+TOGGLES="do-not-disturb stay-awake night-light"
+
+toggle_valid() {
+    case " $TOGGLES " in
+        *" $1 "*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+toggle_is_on() {
+    [ -e "$TOGGLE_DIR/$1" ]
+}
+
+# Side effects beyond the flag file. Best-effort: a failed side
+# effect never undoes the recorded state, and says what happened.
+toggle_apply() {
+    _name=$1; _on=$2
+    case "$_name" in
+        stay-awake)
+            _pidfile="$STATE_DIR/stay-awake-inhibit.pid"
+            if [ "$_on" = 1 ]; then
+                if [ -f "$_pidfile" ] && kill -0 "$(cat "$_pidfile" 2>/dev/null)" 2>/dev/null; then
+                    : # inhibition already held
+                elif command -v systemd-inhibit >/dev/null 2>&1; then
+                    systemd-inhibit --what=idle \
+                        --who="Access OS" \
+                        --why="Stay-awake toggle is on" \
+                        sleep infinity >/dev/null 2>&1 &
+                    echo $! > "$_pidfile"
+                fi
+            else
+                if [ -f "$_pidfile" ]; then
+                    kill "$(cat "$_pidfile" 2>/dev/null)" 2>/dev/null || :
+                    rm -f "$_pidfile"
+                fi
+            fi
+            ;;
+        night-light)
+            if [ "$_on" = 1 ]; then
+                # No gamma-control protocol on Mir (capability
+                # check, 2026-12-26): record the intent, say plainly
+                # that the shift itself is not applied yet.
+                echo "note: night-light state recorded, but this compositor exposes no gamma control yet, so the colour shift is not applied." >&2
+            fi
+            ;;
+        do-not-disturb)
+            # Flag file is the contract; waynotify reads it once
+            # integrated. Nothing else to drive today.
+            :
+            ;;
+    esac
+    return 0
+}
+
+toggle_label() {
+    case $1 in
+        do-not-disturb) echo "Do not disturb" ;;
+        stay-awake)     echo "Stay awake" ;;
+        night-light)    echo "Night light" ;;
+        *)              echo "$1" ;;
+    esac
+}
+
+cmd_toggle() {
+    if [ "${1:-}" = "enabled" ]; then
+        # Script query: exit code only, Omarchy-style.
+        [ -n "${2:-}" ] && toggle_valid "$2" || { usage; return 2; }
+        toggle_is_on "$2"
+        return
+    fi
+    _name=${1:-}
+    _want=${2:-}
+    if [ -z "$_name" ] || ! toggle_valid "$_name"; then
+        echo "access-os toggle: expected one of: $TOGGLES" >&2
+        return 2
+    fi
+    case "$_want" in
+        on)  _target=1 ;;
+        off) _target=0 ;;
+        status)
+            if toggle_is_on "$_name"; then
+                echo "$(toggle_label "$_name"): on"
+            else
+                echo "$(toggle_label "$_name"): off"
+            fi
+            return 0
+            ;;
+        "")  if toggle_is_on "$_name"; then _target=0; else _target=1; fi ;;
+        *)   echo "access-os toggle: unknown argument '$_want'" >&2; return 2 ;;
+    esac
+    mkdir -p "$TOGGLE_DIR"
+    if [ "$_target" = 1 ]; then
+        : > "$TOGGLE_DIR/$_name"
+    else
+        rm -f "$TOGGLE_DIR/$_name"
+    fi
+    toggle_apply "$_name" "$_target"
+    if [ "$_target" = 1 ]; then
+        announce "$(toggle_label "$_name") on"
+    else
+        announce "$(toggle_label "$_name") off"
+    fi
+}
+
+# ------------------------------------------------------------------
+# notices
+cmd_notice() {
+    case "${1:-}" in
+        time)
+            announce "It's $(date '+%-I:%M %p')."
+            ;;
+        date)
+            announce "Today is $(date '+%A, %B %-d, %Y')."
+            ;;
+        battery)
+            _text=""
+            for _cap in /sys/class/power_supply/BAT*/capacity; do
+                [ -r "$_cap" ] || continue
+                _pct=$(cat "$_cap" 2>/dev/null) || continue
+                _stat=""
+                [ -r "${_cap%capacity}status" ] && _stat=$(cat "${_cap%capacity}status" 2>/dev/null)
+                case "$_stat" in
+                    Charging)            _text="Battery $_pct percent, charging." ;;
+                    Discharging)         _text="Battery $_pct percent, discharging." ;;
+                    Full)                _text="Battery $_pct percent, fully charged." ;;
+                    "Not charging")      _text="Battery $_pct percent, not charging." ;;
+                    *)                   _text="Battery $_pct percent." ;;
+                esac
+                break
+            done
+            if [ -z "$_text" ]; then
+                if command -v upower >/dev/null 2>&1; then
+                    _pct=$(upower -e 2>/dev/null | grep -m1 BAT | xargs -r upower -i 2>/dev/null | awk '/percentage:/{print $2; exit}')
+                    [ -n "$_pct" ] && _text="Battery $_pct."
+                fi
+            fi
+            [ -n "$_text" ] || _text="No battery found."
+            announce "$_text"
+            ;;
+        *)
+            echo "access-os notice: expected time, date or battery" >&2
+            return 2
+            ;;
+    esac
+}
+
+# ------------------------------------------------------------------
+# config
+cmd_config() {
+    case "${1:-}" in
+        restore)
+            _src=$AOS_DEFAULTS/miracle-wm/config.yaml
+            _dst="${XDG_CONFIG_HOME:-$HOME/.config}/miracle-wm/config.yaml"
+            if [ ! -f "$_src" ]; then
+                echo "access-os config restore: shipped default not found at $_src" >&2
+                return 1
+            fi
+            mkdir -p "$(dirname "$_dst")"
+            if [ -f "$_dst" ]; then
+                if cmp -s "$_src" "$_dst"; then
+                    announce "Your MiracleWM configuration already matches the shipped default."
+                    return 0
+                fi
+                _bak="$_dst.bak.$(date '+%Y%m%d%H%M%S')"
+                cp -a "$_dst" "$_bak" || return 1
+                echo "Previous configuration kept as $_bak"
+            fi
+            cp "$_src" "$_dst" || return 1
+            announce "MiracleWM configuration restored to the shipped default. It takes effect next session, or reload the configuration from MiracleWM's IPC."
+            ;;
+        migrate)
+            exec "$AOS_MIGRATE"
+            ;;
+        *)
+            echo "access-os config: expected restore or migrate" >&2
+            return 2
+            ;;
+    esac
+}
+
+# ------------------------------------------------------------------
+case "${1:-}" in
+    hotkeys) shift; cmd_hotkeys "$@" ;;
+    lock)    cmd_lock ;;
+    toggle)  shift; cmd_toggle "$@" ;;
+    notice)  shift; cmd_notice "$@" ;;
+    config)  shift; cmd_config "$@" ;;
+    help|--help|-h|"") usage; [ -n "${1:-}" ] ;;
+    *) echo "access-os: unknown command '${1:-}'" >&2; usage; exit 2 ;;
+esac

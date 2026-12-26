@@ -1,0 +1,49 @@
+# Access OS WM edition -- hotkey reference.
+# One entry per line: KEYS <tab> DESCRIPTION. Lines without a tab
+# are section headings. This file is the single source for the
+# Super+K window (access-os-hotkeys), `access-os hotkeys --text`
+# and the manual, so the three cannot drift apart.
+#
+# The planes: Super is the system, Super+Shift is applications,
+# Super+Ctrl is panels and session actions, Super+Ctrl+Alt is
+# notices and toggles. MiracleWM's built-in window and workspace
+# keys are on the Super plane.
+System (Super)
+Super + A	Open the application launcher
+Super + Return	Open a terminal
+Super + K	Show this hotkey reference
+Super + 1 to 0	Go to workspace 1 to 10
+Super + Shift + 1 to 0	Move the focused window to workspace 1 to 10
+Super + Arrow keys	Move focus between windows
+Super + Shift + Arrow keys	Move the focused window
+Super + F	Make the focused window fullscreen
+Super + Shift + Space	Float or tile the focused window
+Super + Shift + Q	Close the focused window
+Super + R	Resize mode (arrow keys resize, Super + R again to leave)
+Super + H / Super + V	Tile new windows side by side / stacked
+Super + W / Super + S	Tabbed / stacking container layout
+Super + Shift + R	Reload the MiracleWM configuration
+Magnifier (built into MiracleWM)
+Super + Esc	Turn the magnifier lens on or off
+Super + = / Super + -	Zoom the magnifier in or out
+Super + Shift + = / Super + Shift + -	Make the magnifier lens larger or smaller
+Applications (Super + Shift)
+Super + Shift + V	Open the volume mixer
+Super + Shift + T	Open the tray and status window
+Super + Shift + M	Open the process viewer
+Super + Shift + L	Lock the session
+Super + Shift + E	Log off (plays the shutdown sound, then ends the session)
+Panels and session (Super + Ctrl)
+Super + Ctrl + L	Lock the session
+Super + Ctrl + V	Open the clipboard history
+Super + Ctrl + N	Open the notification panel
+Notices and toggles (Super + Ctrl + Alt)
+Super + Ctrl + Alt + T	Hear the time
+Super + Ctrl + Alt + B	Hear the battery level
+Super + Ctrl + Alt + D	Turn do-not-disturb on or off
+Super + Ctrl + Alt + A	Turn stay-awake on or off
+Super + Ctrl + Alt + N	Turn night-light on or off
+Volume and brightness (no modifier)
+Volume Up / Volume Down	Change the volume (announced)
+Mute	Mute or unmute (announced)
+Brightness Up / Brightness Down	Change the brightness (announced)
