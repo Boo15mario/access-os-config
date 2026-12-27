@@ -1,7 +1,7 @@
 Name:           access-os-config-wm
 Version:        0.1.0
-Release:        6%{?dist}
-Summary:        Access OS WM edition session configuration (greetd, MiracleWM defaults)
+Release:        7%{?dist}
+Summary:        Access OS WM edition session configuration (greetd, MiracleWM and Hyprland defaults)
 
 # MIT: code/config and login.wav (Boo15mario's own recording).
 # GPL-2.0-only: system-boot.oga and system-shutdown.oga, credited to
@@ -117,6 +117,27 @@ recompiles again. The file-manager keybinding is deliberately
 not part of this release: the edition is moving to a shared
 Hyprland configuration, and the binding lands there.
 
+Release 7 adds the Hyprland edition configuration, from the
+wm-hyprland/ subtree of the same repository (the compositor
+switch, 2026-12-26: the WM edition moves from MiracleWM to
+Hyprland on both tracks; the MiracleWM configuration above is
+unchanged and still ships). The shipped Hyprland defaults
+(hyprland.lua with its accessos/*.lua modules, plus
+hypridle.conf) live at /usr/share/access-os/wm-hyprland/
+defaults/hypr/ as the seed and restore source, with the
+tree's hotkeys.txt and migrations README beside them. The
+same defaults are placed at /etc/skel/.config/hypr/ with the
+same hash-tracked, administrator-preserving placement as the
+other configuration files, so new users start on the Access
+OS Hyprland configuration. The session launcher
+/usr/bin/access-os-hyprland-session seeds a missing user
+configuration from the defaults (via
+/usr/libexec/access-os-hyprland-seed) and then execs
+Hyprland. The greetd session entry
+/usr/share/wayland-sessions/accessos-hyprland.desktop is an
+owned file -- no other package owns that name -- and points
+greetd and waygreet at the launcher.
+
 This package is built for Access OS, a Fedora Remix. It is not
 provided or supported by the Fedora Project.
 
@@ -174,6 +195,40 @@ install -p -m 0644 wm/usr/share/applications/mimeapps.list \
 install -d %{buildroot}%{_datadir}/%{name}/usr/share/glib-2.0/schemas
 install -p -m 0644 wm/usr/share/glib-2.0/schemas/60-access-os-caja.gschema.override \
     %{buildroot}%{_datadir}/%{name}/usr/share/glib-2.0/schemas/60-access-os-caja.gschema.override
+install -d %{buildroot}%{_datadir}/%{name}/etc/skel/.config/hypr/accessos
+install -p -m 0644 wm-hyprland/etc/skel/.config/hypr/hyprland.lua \
+                   wm-hyprland/etc/skel/.config/hypr/hypridle.conf \
+    %{buildroot}%{_datadir}/%{name}/etc/skel/.config/hypr/
+install -p -m 0644 wm-hyprland/etc/skel/.config/hypr/accessos/autostart.lua \
+                   wm-hyprland/etc/skel/.config/hypr/accessos/bindings.lua \
+                   wm-hyprland/etc/skel/.config/hypr/accessos/clipboard.lua \
+                   wm-hyprland/etc/skel/.config/hypr/accessos/input.lua \
+                   wm-hyprland/etc/skel/.config/hypr/accessos/looknfeel.lua \
+                   wm-hyprland/etc/skel/.config/hypr/accessos/monitors.lua \
+    %{buildroot}%{_datadir}/%{name}/etc/skel/.config/hypr/accessos/
+install -d %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/defaults/hypr/accessos
+install -d %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/migrations
+install -p -m 0644 wm-hyprland/usr/share/access-os/wm-hyprland/defaults/hypr/hyprland.lua \
+                   wm-hyprland/usr/share/access-os/wm-hyprland/defaults/hypr/hypridle.conf \
+    %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/defaults/hypr/
+install -p -m 0644 wm-hyprland/usr/share/access-os/wm-hyprland/defaults/hypr/accessos/autostart.lua \
+                   wm-hyprland/usr/share/access-os/wm-hyprland/defaults/hypr/accessos/bindings.lua \
+                   wm-hyprland/usr/share/access-os/wm-hyprland/defaults/hypr/accessos/clipboard.lua \
+                   wm-hyprland/usr/share/access-os/wm-hyprland/defaults/hypr/accessos/input.lua \
+                   wm-hyprland/usr/share/access-os/wm-hyprland/defaults/hypr/accessos/looknfeel.lua \
+                   wm-hyprland/usr/share/access-os/wm-hyprland/defaults/hypr/accessos/monitors.lua \
+    %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/defaults/hypr/accessos/
+install -p -m 0644 wm-hyprland/usr/share/access-os/wm-hyprland/hotkeys.txt \
+    %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/hotkeys.txt
+install -p -m 0644 wm-hyprland/usr/share/access-os/wm-hyprland/migrations/README.md \
+    %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/migrations/README.md
+install -p -m 0755 wm-hyprland/usr/bin/access-os-hyprland-session \
+    %{buildroot}%{_datadir}/%{name}/usr/bin/access-os-hyprland-session
+install -p -m 0755 wm-hyprland/usr/libexec/access-os-hyprland-seed \
+    %{buildroot}%{_datadir}/%{name}/usr/libexec/access-os-hyprland-seed
+install -d %{buildroot}%{_datadir}/wayland-sessions
+install -p -m 0644 wm-hyprland/usr/share/wayland-sessions/accessos-hyprland.desktop \
+    %{buildroot}%{_datadir}/wayland-sessions/accessos-hyprland.desktop
 
 %post
 # Hardened placement (Hermes review findings #9 and #10).
@@ -283,6 +338,14 @@ _aocwm_config %{_datadir}/%{name}/etc/greetd/waygreet.toml \
               /etc/greetd/waygreet.toml
 _aocwm_config %{_datadir}/%{name}/etc/skel/.config/miracle-wm/config.yaml \
               /etc/skel/.config/miracle-wm/config.yaml
+_aocwm_config %{_datadir}/%{name}/etc/skel/.config/hypr/hyprland.lua \
+              /etc/skel/.config/hypr/hyprland.lua
+_aocwm_config %{_datadir}/%{name}/etc/skel/.config/hypr/hypridle.conf \
+              /etc/skel/.config/hypr/hypridle.conf
+for _s in autostart.lua bindings.lua clipboard.lua input.lua looknfeel.lua monitors.lua; do
+    _aocwm_config "%{_datadir}/%{name}/etc/skel/.config/hypr/accessos/$_s" \
+                  "/etc/skel/.config/hypr/accessos/$_s"
+done
 if [ -n "$_aocwm_newstate" ] && [ -e "$_aocwm_newstate" ]; then
     chmod 0644 "$_aocwm_newstate" 2>/dev/null || :
     chown root:root "$_aocwm_newstate" 2>/dev/null || :
@@ -315,6 +378,22 @@ _aocwm_place %{_datadir}/%{name}/usr/share/applications/mimeapps.list \
              /usr/share/applications/mimeapps.list 0644
 _aocwm_place %{_datadir}/%{name}/usr/share/glib-2.0/schemas/60-access-os-caja.gschema.override \
              /usr/share/glib-2.0/schemas/60-access-os-caja.gschema.override 0644
+for _s in hyprland.lua hypridle.conf; do
+    _aocwm_place "%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/defaults/hypr/$_s" \
+                 "/usr/share/access-os/wm-hyprland/defaults/hypr/$_s" 0644
+done
+for _s in autostart.lua bindings.lua clipboard.lua input.lua looknfeel.lua monitors.lua; do
+    _aocwm_place "%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/defaults/hypr/accessos/$_s" \
+                 "/usr/share/access-os/wm-hyprland/defaults/hypr/accessos/$_s" 0644
+done
+_aocwm_place %{_datadir}/%{name}/usr/share/access-os/wm-hyprland/hotkeys.txt \
+             /usr/share/access-os/wm-hyprland/hotkeys.txt 0644
+_aocwm_place %{_datadir}/%{name}/usr/share/access-os/wm-hyprland/migrations/README.md \
+             /usr/share/access-os/wm-hyprland/migrations/README.md 0644
+_aocwm_place "%{_datadir}/%{name}/usr/bin/access-os-hyprland-session" \
+             "/usr/bin/access-os-hyprland-session" 0755
+_aocwm_place "%{_datadir}/%{name}/usr/libexec/access-os-hyprland-seed" \
+             "/usr/libexec/access-os-hyprland-seed" 0755
 glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || :
 mkdir -p /etc/systemd/system/multi-user.target.wants || :
 _aocwm_link=/etc/systemd/system/multi-user.target.wants/access-os-shutdown-sound.service
@@ -362,6 +441,14 @@ if [ $1 -eq 0 ]; then
     _aocwm_unplace /etc/greetd/config.toml
     _aocwm_unplace /etc/greetd/waygreet.toml
     _aocwm_unplace /etc/skel/.config/miracle-wm/config.yaml
+    _aocwm_unplace /etc/skel/.config/hypr/hyprland.lua
+    _aocwm_unplace /etc/skel/.config/hypr/hypridle.conf
+    _aocwm_unplace /etc/skel/.config/hypr/accessos/autostart.lua
+    _aocwm_unplace /etc/skel/.config/hypr/accessos/bindings.lua
+    _aocwm_unplace /etc/skel/.config/hypr/accessos/clipboard.lua
+    _aocwm_unplace /etc/skel/.config/hypr/accessos/input.lua
+    _aocwm_unplace /etc/skel/.config/hypr/accessos/looknfeel.lua
+    _aocwm_unplace /etc/skel/.config/hypr/accessos/monitors.lua
     rm -f /etc/systemd/system/multi-user.target.wants/access-os-shutdown-sound.service || :
     rm -f /usr/lib/systemd/system/access-os-shutdown-sound.service || :
     rm -f /usr/libexec/access-os-sound-play \
@@ -381,6 +468,18 @@ if [ $1 -eq 0 ]; then
           /usr/share/sounds/access-os/README.md || :
     rm -f /usr/share/applications/mimeapps.list || :
     rm -f /usr/share/glib-2.0/schemas/60-access-os-caja.gschema.override || :
+    rm -f /usr/bin/access-os-hyprland-session \
+          /usr/libexec/access-os-hyprland-seed || :
+    rm -f /usr/share/access-os/wm-hyprland/hotkeys.txt \
+          /usr/share/access-os/wm-hyprland/migrations/README.md \
+          /usr/share/access-os/wm-hyprland/defaults/hypr/hyprland.lua \
+          /usr/share/access-os/wm-hyprland/defaults/hypr/hypridle.conf \
+          /usr/share/access-os/wm-hyprland/defaults/hypr/accessos/autostart.lua \
+          /usr/share/access-os/wm-hyprland/defaults/hypr/accessos/bindings.lua \
+          /usr/share/access-os/wm-hyprland/defaults/hypr/accessos/clipboard.lua \
+          /usr/share/access-os/wm-hyprland/defaults/hypr/accessos/input.lua \
+          /usr/share/access-os/wm-hyprland/defaults/hypr/accessos/looknfeel.lua \
+          /usr/share/access-os/wm-hyprland/defaults/hypr/accessos/monitors.lua || :
     glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || :
     rm -f "$_aocwm_state" || :
     systemctl daemon-reload || :
@@ -414,8 +513,42 @@ exit 0
 %{_presetdir}/99-access-os.preset
 %{_datadir}/%{name}/usr/share/applications/mimeapps.list
 %{_datadir}/%{name}/usr/share/glib-2.0/schemas/60-access-os-caja.gschema.override
+%{_datadir}/%{name}/etc/skel/.config/hypr/hyprland.lua
+%{_datadir}/%{name}/etc/skel/.config/hypr/hypridle.conf
+%{_datadir}/%{name}/etc/skel/.config/hypr/accessos/autostart.lua
+%{_datadir}/%{name}/etc/skel/.config/hypr/accessos/bindings.lua
+%{_datadir}/%{name}/etc/skel/.config/hypr/accessos/clipboard.lua
+%{_datadir}/%{name}/etc/skel/.config/hypr/accessos/input.lua
+%{_datadir}/%{name}/etc/skel/.config/hypr/accessos/looknfeel.lua
+%{_datadir}/%{name}/etc/skel/.config/hypr/accessos/monitors.lua
+%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/defaults/hypr/hyprland.lua
+%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/defaults/hypr/hypridle.conf
+%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/defaults/hypr/accessos/autostart.lua
+%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/defaults/hypr/accessos/bindings.lua
+%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/defaults/hypr/accessos/clipboard.lua
+%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/defaults/hypr/accessos/input.lua
+%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/defaults/hypr/accessos/looknfeel.lua
+%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/defaults/hypr/accessos/monitors.lua
+%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/hotkeys.txt
+%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/migrations/README.md
+%{_datadir}/%{name}/usr/bin/access-os-hyprland-session
+%{_datadir}/%{name}/usr/libexec/access-os-hyprland-seed
+%{_datadir}/wayland-sessions/accessos-hyprland.desktop
 
 %changelog
+* Sat Dec 26 2026 Boo15mario <alek@boo15mario.com> - 0.1.0-7
+- Hyprland edition configuration (the compositor switch,
+  2026-12-26): the wm-hyprland tree ships the Access OS
+  Hyprland defaults (hyprland.lua and its accessos modules,
+  plus hypridle.conf) as the seed and restore source under
+  /usr/share/access-os/wm-hyprland, placed into
+  /etc/skel/.config/hypr with the same hash-tracked,
+  administrator-preserving placement as the other
+  configuration files; the access-os-hyprland-session
+  launcher and access-os-hyprland-seed helper; and the
+  greetd session entry
+  /usr/share/wayland-sessions/accessos-hyprland.desktop.
+  The MiracleWM configuration is unchanged and still ships.
 * Sat Dec 26 2026 Boo15mario <alek@boo15mario.com> - 0.1.0-6
 - Caja is the WM edition's default file manager (Stage E
   decision): a system mimeapps.list defaults inode/directory
