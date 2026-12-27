@@ -2,14 +2,23 @@
 # access-os-wm-migrate -- run pending Access OS WM config migrations.
 #
 # Modelled on Omarchy's update migrations: when a release changes
-# the session configuration, a migration script under
-# /usr/share/access-os/wm/migrations/ carries existing users'
-# configuration forward, instead of the change only reaching fresh
-# installs. This runner is started once per session from the shipped
-# MiracleWM configuration (a startup_apps one-shot) and can also be
+# the session configuration, a migration script under the tree's
+# migrations/ directory carries existing users' configuration
+# forward, instead of the change only reaching fresh installs.
+#
+# Usage: access-os-wm-migrate [miraclewm|hyprland]
+#   miraclewm (or no argument -- the shipped MiracleWM
+#     configuration's startup_apps entry calls it bare):
+#     /usr/share/access-os/wm/migrations/, state in
+#     ~/.local/state/access-os/wm/
+#   hyprland:
+#     /usr/share/access-os/wm-hyprland/migrations/, state in
+#     ~/.local/state/access-os/wm-hyprland/
+# The runner is started once per session (the MiracleWM
+# startup_apps one-shot; the Hyprland seed helper) and can also be
 # run by hand with `access-os config migrate`.
 #
-# Contract (see /usr/share/access-os/wm/migrations/README.md):
+# Contract (see the tree's migrations/README.md):
 #   * Migrations are executable files named NNNNNNNN-<slug>.sh and
 #     run in filename order, each at most once per user.
 #   * A migration that exits 0 is recorded in
@@ -27,8 +36,20 @@
 
 set -u
 
-MIGRATIONS_DIR=/usr/share/access-os/wm/migrations
-STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/access-os/wm"
+case "${1:-miraclewm}" in
+    miraclewm)
+        MIGRATIONS_DIR=/usr/share/access-os/wm/migrations
+        STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/access-os/wm"
+        ;;
+    hyprland)
+        MIGRATIONS_DIR=/usr/share/access-os/wm-hyprland/migrations
+        STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/access-os/wm-hyprland"
+        ;;
+    *)
+        # Unknown tree name: never fail the caller.
+        exit 0
+        ;;
+esac
 DONE_FILE="$STATE_DIR/migrations.done"
 LOG_FILE="$STATE_DIR/migrate.log"
 

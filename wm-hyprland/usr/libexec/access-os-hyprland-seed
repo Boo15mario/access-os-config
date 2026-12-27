@@ -15,11 +15,11 @@
 #     (numbered, idempotent, recorded in
 #     ~/.local/state/access-os/wm-hyprland/migrations.done).
 #
-# SCAFFOLD STATUS: the copy-if-missing seeding below is complete.
-# The migration runner half is intentionally a pointer to the
-# MiracleWM runner (access-os-wm-migrate) until that runner is
-# generalised to take a tree argument -- see
-# wm-hyprland/README.md, "Open verification items".
+# The migration half runs at the end of this script: the shared
+# runner (access-os-wm-migrate) takes the tree as an argument
+# since Release 9, and the seed invokes it for this tree after
+# seeding, so pending migrations land at session start just as
+# they do under MiracleWM.
 
 set -u
 SRC=/usr/share/access-os/wm-hyprland/defaults/hypr
@@ -41,5 +41,10 @@ seed_one hypridle.conf
 for f in "$SRC"/accessos/*.lua; do
     seed_one "accessos/$(basename "$f")"
 done
+
+# Pending update migrations for this tree (recorded in
+# ~/.local/state/access-os/wm-hyprland/migrations.done). The
+# runner never fails its caller; keep it that way here too.
+/usr/libexec/access-os-wm-migrate hyprland || true
 
 exit 0

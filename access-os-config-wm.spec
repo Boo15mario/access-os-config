@@ -1,6 +1,6 @@
 Name:           access-os-config-wm
 Version:        0.1.0
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        Access OS WM edition session configuration (greetd, MiracleWM and Hyprland defaults)
 
 # MIT: code/config and login.wav (Boo15mario's own recording).
@@ -142,6 +142,29 @@ Hyprland. The greetd session entry
 owned file -- no other package owns that name -- and points
 greetd and waygreet at the launcher.
 
+Release 9 clears the two leftovers of the Release 8 fix
+pass. The Hyprland panel keys are rebound to the commands
+the components actually ship: Super+Ctrl+V runs wayclip
+(the client binary opens the clipboard history window)
+and Super+Ctrl+N runs waynotify-client (the shipped GTK
+notification history client); Releases 7-8 bound
+wayclip-panel and waynotify-panel, which exist in no
+shipped package, so both keys were dead. The access-os
+command and the migration runner are generalised across
+the two WM trees: hotkeys shows the running session's
+tree, config migrate runs the migration machinery for
+that tree (an explicit hyprland or miraclewm argument
+wins), the shared runner takes the tree as an argument
+(no argument keeps the MiracleWM behaviour its startup
+entry relies on), and the seed helper runs pending
+Hyprland migrations at session start. The first Hyprland
+migration, 2026122701, seeds any missing config files
+and carries existing bindings.lua files forward -- an
+unmodified pre-Release-9 default is replaced with the
+old file kept as a timestamped .bak; a user-modified
+file gets only the two dead command names rewritten,
+also with a .bak first.
+
 Release 8 fixes three defects found in the Release 7
 session proof (2026-12-27). The Hyprland autostart now
 starts the waytray and wayclip daemons before their
@@ -245,6 +268,8 @@ install -p -m 0644 wm-hyprland/usr/share/access-os/wm-hyprland/hotkeys.txt \
     %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/hotkeys.txt
 install -p -m 0644 wm-hyprland/usr/share/access-os/wm-hyprland/migrations/README.md \
     %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/migrations/README.md
+install -p -m 0755 wm-hyprland/usr/share/access-os/wm-hyprland/migrations/2026122701-fix-panel-bindings.sh \
+    %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/migrations/2026122701-fix-panel-bindings.sh
 install -p -m 0755 wm-hyprland/usr/bin/access-os-hyprland-session \
     %{buildroot}%{_datadir}/%{name}/usr/bin/access-os-hyprland-session
 install -p -m 0755 wm-hyprland/usr/libexec/access-os-hyprland-seed \
@@ -413,6 +438,8 @@ _aocwm_place %{_datadir}/%{name}/usr/share/access-os/wm-hyprland/hotkeys.txt \
              /usr/share/access-os/wm-hyprland/hotkeys.txt 0644
 _aocwm_place %{_datadir}/%{name}/usr/share/access-os/wm-hyprland/migrations/README.md \
              /usr/share/access-os/wm-hyprland/migrations/README.md 0644
+_aocwm_place %{_datadir}/%{name}/usr/share/access-os/wm-hyprland/migrations/2026122701-fix-panel-bindings.sh \
+             /usr/share/access-os/wm-hyprland/migrations/2026122701-fix-panel-bindings.sh 0755
 _aocwm_place "%{_datadir}/%{name}/usr/bin/access-os-hyprland-session" \
              "/usr/bin/access-os-hyprland-session" 0755
 _aocwm_place "%{_datadir}/%{name}/usr/libexec/access-os-hyprland-seed" \
@@ -495,6 +522,7 @@ if [ $1 -eq 0 ]; then
           /usr/libexec/access-os-hyprland-seed || :
     rm -f /usr/share/access-os/wm-hyprland/hotkeys.txt \
           /usr/share/access-os/wm-hyprland/migrations/README.md \
+          /usr/share/access-os/wm-hyprland/migrations/2026122701-fix-panel-bindings.sh \
           /usr/share/access-os/wm-hyprland/defaults/hypr/hyprland.lua \
           /usr/share/access-os/wm-hyprland/defaults/hypr/hypridle.conf \
           /usr/share/access-os/wm-hyprland/defaults/hypr/accessos/autostart.lua \
@@ -554,11 +582,35 @@ exit 0
 %{_datadir}/%{name}/usr/share/access-os/wm-hyprland/defaults/hypr/accessos/monitors.lua
 %{_datadir}/%{name}/usr/share/access-os/wm-hyprland/hotkeys.txt
 %{_datadir}/%{name}/usr/share/access-os/wm-hyprland/migrations/README.md
+%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/migrations/2026122701-fix-panel-bindings.sh
 %{_datadir}/%{name}/usr/bin/access-os-hyprland-session
 %{_datadir}/%{name}/usr/libexec/access-os-hyprland-seed
 %{_datadir}/wayland-sessions/accessos-hyprland.desktop
 
 %changelog
+* Sun Dec 27 2026 Boo15mario <alek@boo15mario.com> - 0.1.0-9
+- Hyprland panel keys fixed: Super+Ctrl+V now runs wayclip
+  and Super+Ctrl+N runs waynotify-client. Releases 7-8
+  bound wayclip-panel / waynotify-panel, which exist in
+  no shipped package (wayclip ships wayclip and
+  wayclip-daemon; waynotify ships waynotify and
+  waynotify-client), so both keys were dead.
+- access-os CLI generalised across the two WM trees:
+  hotkeys shows the running session's tree (the Hyprland
+  hotkeys.txt under Hyprland, the MiracleWM one under
+  MiracleWM; ACCESS_OS_WM overrides), and config migrate
+  runs the migration machinery for that tree (optional
+  hyprland|miraclewm argument). access-os-wm-migrate
+  takes the tree as an argument (no argument keeps the
+  MiracleWM behaviour its startup entry relies on), and
+  access-os-hotkeys reads the file the CLI passes it.
+- First Hyprland migration, 2026122701: seeds any missing
+  config files and carries existing bindings.lua files
+  forward -- an unmodified pre-Release-9 default is
+  replaced with a .bak kept; a user-modified file gets
+  only the two dead command names rewritten, also with
+  a .bak. The Hyprland seed helper now runs pending
+  migrations at session start.
 * Sun Dec 27 2026 Boo15mario <alek@boo15mario.com> - 0.1.0-8
 - Hyprland autostart: start waytray-daemon and wayclip-daemon
   before their clients. Neither daemon is activatable (their

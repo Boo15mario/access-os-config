@@ -9,9 +9,12 @@
 # prototype proved on 2026-12-17 (18 named AT-SPI items, where the
 # QuickShell shell exposed none).
 #
-# The content comes from /usr/share/access-os/wm/hotkeys.txt, the
-# same file `access-os hotkeys --text` prints, so the window, the
-# terminal and the documentation cannot drift apart. Format per
+# The content comes from the running session tree's hotkeys.txt
+# (the access-os CLI passes its path in ACCESS_OS_HOTKEYS_FILE;
+# the MiracleWM tree's /usr/share/access-os/wm/hotkeys.txt is the
+# fallback), the same file `access-os hotkeys --text` prints, so
+# the window, the terminal and the documentation cannot drift
+# apart. Format per
 # line:  KEYS <TAB> DESCRIPTION   (# starts a comment, blank lines
 # are ignored; a line without a tab is a section heading).
 
@@ -23,7 +26,8 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk  # noqa: E402
 
-HOTKEYS_FILE = "/usr/share/access-os/wm/hotkeys.txt"
+HOTKEYS_FILE = os.environ.get("ACCESS_OS_HOTKEYS_FILE",
+                              "/usr/share/access-os/wm/hotkeys.txt")
 
 
 def load_rows():

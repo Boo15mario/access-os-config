@@ -17,14 +17,19 @@ migrations, everything-is-a-command).
   `/etc/skel/.config/miracle-wm/config.yaml` when your account was
   created. It is yours: package updates never overwrite it.
 * **Restore** -- `access-os config restore` copies the shipped
-  default over your copy, keeping the old one as
-  `config.yaml.bak.<timestamp>`.
+  Hyprland default over your copy under `~/.config/hypr/`,
+  keeping each replaced file as `<name>.bak.<timestamp>`
+  (retargeted from the MiracleWM config in Release 8).
 * **Migrations** -- `migrations/` holds small scripts that carry
   existing users' configuration forward when a release changes the
   defaults (see `migrations/README.md`). They run at session start
   via `access-os-wm-migrate`, only ever replace files that are
   still byte-identical to the default they supersede, and always
-  keep a `.bak.<timestamp>` copy.
+  keep a `.bak.<timestamp>` copy. Since Release 9 the one runner
+  serves both trees: it takes the tree (`miraclewm` or
+  `hyprland`) as an argument, and the Hyprland tree's migrations
+  live in `/usr/share/access-os/wm-hyprland/migrations/` with
+  their own state directory.
 
 ## The access-os command
 
@@ -33,7 +38,8 @@ commands, so the three can never drift apart:
 
 * `access-os hotkeys` -- the hotkey reference as a GTK list a
   screen reader can read (`--text` for plain text; the data is
-  `hotkeys.txt` in this directory).
+  the running session tree's `hotkeys.txt` -- this directory's
+  under MiracleWM, the Hyprland tree's under Hyprland).
 * `access-os lock` -- lock the session (waylock).
 * `access-os toggle <do-not-disturb|stay-awake|night-light>` --
   mode toggles. State is a flag file in

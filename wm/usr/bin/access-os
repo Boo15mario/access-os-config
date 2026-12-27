@@ -10,8 +10,10 @@
 # supportable and testable.)
 #
 # Subcommands:
-#   access-os hotkeys [--text]     the hotkey reference (GTK list,
-#                                  or plain text with --text)
+#   access-os hotkeys [--text]     the hotkey reference for the
+#                                  running session's tree (GTK
+#                                  list, or plain text with
+#                                  --text)
 #   access-os lock                 lock the session (waylock)
 #   access-os toggle <name> [on|off|status]
 #                                  flip or set a mode toggle:
@@ -31,9 +33,13 @@
 #                                  ~/.config/hypr/ with the shipped
 #                                  default, keeping each replaced
 #                                  file as <name>.bak.<timestamp>.
-#   access-os config migrate       run pending config migrations
-#                                  now (they also run automatically
-#                                  at session start).
+#   access-os config migrate [hyprland|miraclewm]
+#                                  run pending config migrations
+#                                  for one config tree now (they
+#                                  also run automatically at
+#                                  session start). Without an
+#                                  argument, the running session's
+#                                  tree is used.
 #
 # Toggle state contract: the flag files are the state. Components
 # read them; this script is the only writer. Announcing a change is
@@ -57,8 +63,39 @@ set -u
 AOS_SHARE=/usr/share/access-os/wm
 AOS_DEFAULTS=$AOS_SHARE/defaults
 AOS_HOTKEYS_TEXT=$AOS_SHARE/hotkeys.txt
+AOS_HOTKEYS_TEXT_HYPR=/usr/share/access-os/wm-hyprland/hotkeys.txt
 AOS_HOTKEYS_GUI=/usr/libexec/access-os-hotkeys
 AOS_MIGRATE=/usr/libexec/access-os-wm-migrate
+
+# Which config tree this session belongs to: hyprland or
+# miraclewm. The package ships both trees; the session decides.
+# ACCESS_OS_WM overrides, for scripts and support. In a Hyprland
+# session HYPRLAND_INSTANCE_SIGNATURE is definitive; otherwise
+# the seeded live config gives it away; the fallback is the
+# current edition, Hyprland.
+aos_tree() {
+    case "${ACCESS_OS_WM:-}" in
+        hyprland|miraclewm) echo "$ACCESS_OS_WM"; return ;;
+    esac
+    if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+        echo hyprland; return
+    fi
+    if [ -e "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.lua" ]; then
+        echo hyprland; return
+    fi
+    if [ -e "${XDG_CONFIG_HOME:-$HOME/.config}/miracle-wm/config.yaml" ]; then
+        echo miraclewm; return
+    fi
+    echo hyprland
+}
+
+aos_hotkeys_text() {
+    if [ "$(aos_tree)" = hyprland ]; then
+        echo "$AOS_HOTKEYS_TEXT_HYPR"
+    else
+        echo "$AOS_HOTKEYS_TEXT"
+    fi
+}
 
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/access-os"
 TOGGLE_DIR="$STATE_DIR/toggles"
@@ -88,22 +125,25 @@ Usage: access-os <command> ...
   toggle enabled <name>       exit 0 if on, 1 if off (for scripts)
   notice <time|date|battery>  spoken status readout
   config restore              restore the shipped Hyprland default
-  config migrate              run pending config migrations now
+  config migrate [tree]       run pending config migrations now
+                              (tree: hyprland | miraclewm; default
+                              is the running session's tree)
 EOF
 }
 
 # ------------------------------------------------------------------
 # hotkeys
 cmd_hotkeys() {
+    _text=$(aos_hotkeys_text)
     case "${1:-}" in
         --text|text)
-            cat "$AOS_HOTKEYS_TEXT"
+            cat "$_text"
             ;;
         "")
             if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -x "$AOS_HOTKEYS_GUI" ]; then
-                exec "$AOS_HOTKEYS_GUI"
+                ACCESS_OS_HOTKEYS_FILE="$_text" exec "$AOS_HOTKEYS_GUI"
             fi
-            cat "$AOS_HOTKEYS_TEXT"
+            cat "$_text"
             ;;
         *)
             echo "access-os hotkeys: unknown option '$1'" >&2
@@ -302,7 +342,16 @@ cmd_config() {
             fi
             ;;
         migrate)
-            exec "$AOS_MIGRATE"
+            _tree=${2:-}
+            case "$_tree" in
+                "") _tree=$(aos_tree) ;;
+                hyprland|miraclewm) : ;;
+                *)
+                    echo "access-os config migrate: unknown tree '$_tree' (expected hyprland or miraclewm)" >&2
+                    return 2
+                    ;;
+            esac
+            exec "$AOS_MIGRATE" "$_tree"
             ;;
         *)
             echo "access-os config: expected restore or migrate" >&2

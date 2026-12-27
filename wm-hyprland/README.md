@@ -64,8 +64,9 @@ this tree and none should be created.
   only on this stack (no gamma protocol promise made either way).
 - **Config discipline** — defaults vs overrides, .bak restores and
   update migrations carry over; the seed script here is the
-  Hyprland tree's bootstrap (see "Open verification items" for the
-  migration-runner generalisation still owed).
+  Hyprland tree's bootstrap (the shared migration runner was
+  generalised to take a tree argument in Release 9, and the
+  seed runs it for this tree at session start).
 
 ## Per-track wiring (what differs)
 
@@ -131,8 +132,10 @@ plugin mechanics for our GTK host family. Under Hyprland:
   components up → Orca speaking → lock/unlock via hypridle
   timeout and Super+Ctrl+L. Not yet run (this pass is scaffold +
   packaging, no image builds).
-- Migration runner generalisation (shared runner vs hyprland
-  variant) — decide when landing in access-os-config.
+- Migration runner generalisation — DONE in Release 9: the
+  shared runner takes the tree as an argument (no argument
+  keeps the MiracleWM behaviour); the first Hyprland migration
+  (2026122701) ships with it.
 - wayclip under Hyprland: it was ported to ext-data-control for
   Mir; Hyprland also exposes ext-data-control (and wlr-data-
   control) — re-verify the daemon binds and history works.

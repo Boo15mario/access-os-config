@@ -98,9 +98,9 @@ hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd("access-os lock"),
 -- ---------------------------------------------------------------
 hl.bind("SUPER + CTRL + L", hl.dsp.exec_cmd("access-os lock"),
     { description = "Lock screen" })
-hl.bind("SUPER + CTRL + N", hl.dsp.exec_cmd("waynotify-panel"),
+hl.bind("SUPER + CTRL + N", hl.dsp.exec_cmd("waynotify-client"),
     { description = "Notifications panel" })
-hl.bind("SUPER + CTRL + V", hl.dsp.exec_cmd("wayclip-panel"),
+hl.bind("SUPER + CTRL + V", hl.dsp.exec_cmd("wayclip"),
     { description = "Clipboard history panel" })
 hl.bind("SUPER + CTRL + A", hl.dsp.exec_cmd("wayvol"),
     { description = "Audio mixer panel" })
