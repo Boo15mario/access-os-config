@@ -19,10 +19,19 @@ hl.on("hyprland.start", function()
     -- from here.
     hl.exec_cmd("orca")
 
-    -- Shell components (the way* family + the panel).
+    -- Shell components (the way* family + the panel). The two
+    -- daemon/client pairs start daemon first: waytray's client
+    -- calls org.waytray.Daemon on the session bus and wayclip's
+    -- client talks to its daemon's IPC socket, and neither
+    -- daemon is activatable (their packages ship no D-Bus
+    -- service or systemd unit files), so a client started alone
+    -- fails. The MiracleWM config's startup_apps carry the
+    -- daemons the same way.
     hl.exec_cmd("wayshell-panel")
+    hl.exec_cmd("waytray-daemon")
     hl.exec_cmd("waytray")
     hl.exec_cmd("waynotify")
+    hl.exec_cmd("wayclip-daemon")
     hl.exec_cmd("wayclip")
     hl.exec_cmd("waysounds")
 

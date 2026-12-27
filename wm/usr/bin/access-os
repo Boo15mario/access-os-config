@@ -26,10 +26,11 @@
 #   access-os notice <time|date|battery>
 #                                  print a status readout and speak
 #                                  it (speech-dispatcher).
-#   access-os config restore       replace ~/.config/miracle-wm/
-#                                  config.yaml with the shipped
-#                                  default, keeping the old one as
-#                                  config.yaml.bak.<timestamp>.
+#   access-os config restore       replace the live Hyprland
+#                                  configuration under
+#                                  ~/.config/hypr/ with the shipped
+#                                  default, keeping each replaced
+#                                  file as <name>.bak.<timestamp>.
 #   access-os config migrate       run pending config migrations
 #                                  now (they also run automatically
 #                                  at session start).
@@ -86,7 +87,7 @@ Usage: access-os <command> ...
                               do-not-disturb | stay-awake | night-light
   toggle enabled <name>       exit 0 if on, 1 if off (for scripts)
   notice <time|date|battery>  spoken status readout
-  config restore              restore the shipped MiracleWM default
+  config restore              restore the shipped Hyprland default
   config migrate              run pending config migrations now
 EOF
 }
@@ -270,24 +271,35 @@ cmd_notice() {
 cmd_config() {
     case "${1:-}" in
         restore)
-            _src=$AOS_DEFAULTS/miracle-wm/config.yaml
-            _dst="${XDG_CONFIG_HOME:-$HOME/.config}/miracle-wm/config.yaml"
-            if [ ! -f "$_src" ]; then
+            _src=/usr/share/access-os/wm-hyprland/defaults/hypr
+            _dst="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
+            if [ ! -d "$_src" ]; then
                 echo "access-os config restore: shipped default not found at $_src" >&2
                 return 1
             fi
-            mkdir -p "$(dirname "$_dst")"
-            if [ -f "$_dst" ]; then
-                if cmp -s "$_src" "$_dst"; then
-                    announce "Your MiracleWM configuration already matches the shipped default."
-                    return 0
+            mkdir -p "$_dst/accessos" || return 1
+            _stamp=$(date '+%Y%m%d%H%M%S')
+            _changed=0
+            _files="hyprland.lua hypridle.conf"
+            for _s in "$_src"/accessos/*.lua; do
+                _files="$_files accessos/$(basename "$_s")"
+            done
+            for _f in $_files; do
+                if [ -f "$_dst/$_f" ]; then
+                    if cmp -s "$_src/$_f" "$_dst/$_f"; then
+                        continue
+                    fi
+                    cp -a "$_dst/$_f" "$_dst/$_f.bak.$_stamp" || return 1
+                    echo "Previous $_f kept as $_dst/$_f.bak.$_stamp"
                 fi
-                _bak="$_dst.bak.$(date '+%Y%m%d%H%M%S')"
-                cp -a "$_dst" "$_bak" || return 1
-                echo "Previous configuration kept as $_bak"
+                cp "$_src/$_f" "$_dst/$_f" || return 1
+                _changed=1
+            done
+            if [ "$_changed" = 0 ]; then
+                announce "Your Hyprland configuration already matches the shipped default."
+            else
+                announce "Hyprland configuration restored to the shipped default. It takes effect next session, or reload it now with hyprctl reload."
             fi
-            cp "$_src" "$_dst" || return 1
-            announce "MiracleWM configuration restored to the shipped default. It takes effect next session, or reload the configuration from MiracleWM's IPC."
             ;;
         migrate)
             exec "$AOS_MIGRATE"

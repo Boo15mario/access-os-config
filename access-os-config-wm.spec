@@ -1,6 +1,6 @@
 Name:           access-os-config-wm
 Version:        0.1.0
-Release:        7%{?dist}
+Release:        8%{?dist}
 Summary:        Access OS WM edition session configuration (greetd, MiracleWM and Hyprland defaults)
 
 # MIT: code/config and login.wav (Boo15mario's own recording).
@@ -141,6 +141,25 @@ Hyprland. The greetd session entry
 /usr/share/wayland-sessions/accessos-hyprland.desktop is an
 owned file -- no other package owns that name -- and points
 greetd and waygreet at the launcher.
+
+Release 8 fixes three defects found in the Release 7
+session proof (2026-12-27). The Hyprland autostart now
+starts the waytray and wayclip daemons before their
+clients: neither daemon is activatable (their packages
+ship no D-Bus service or systemd unit files), so a client
+started alone failed -- waytray's client showed a
+"Failed to get items:
+org.freedesktop.DBus.Error.ServiceUnknown" banner at
+session start, and wayclip's client had no daemon socket
+to talk to. The MiracleWM startup_apps have always
+carried the daemons; the Hyprland autostart missed them.
+And access-os config restore now restores the Hyprland
+configuration from the defaults above -- the restore
+source Release 7 already named -- replacing the live
+files under ~/.config/hypr/ and keeping each replaced
+file as <name>.bak.<timestamp>; in Release 7 it still
+restored the MiracleWM config.yaml, and its help line
+still said so.
 
 This package is built for Access OS, a Fedora Remix. It is not
 provided or supported by the Fedora Project.
@@ -540,6 +559,18 @@ exit 0
 %{_datadir}/wayland-sessions/accessos-hyprland.desktop
 
 %changelog
+* Sat Dec 27 2026 Boo15mario <alek@boo15mario.com> - 0.1.0-8
+- Hyprland autostart: start waytray-daemon and wayclip-daemon
+  before their clients. Neither daemon is activatable (their
+  packages ship no D-Bus service or systemd unit files), so a
+  client started alone failed: waytray's client showed a
+  "Failed to get items: ... ServiceUnknown" banner and
+  wayclip's client never saw its daemon socket.
+- access-os config restore now restores the Hyprland
+  configuration from /usr/share/access-os/wm-hyprland/
+  defaults/hypr, keeping replaced files as
+  <name>.bak.<timestamp>; help text updated from the
+  MiracleWM wording.
 * Sat Dec 26 2026 Boo15mario <alek@boo15mario.com> - 0.1.0-7
 - Hyprland edition configuration (the compositor switch,
   2026-12-26): the wm-hyprland tree ships the Access OS
