@@ -559,7 +559,7 @@ exit 0
 %{_datadir}/wayland-sessions/accessos-hyprland.desktop
 
 %changelog
-* Sat Dec 27 2026 Boo15mario <alek@boo15mario.com> - 0.1.0-8
+* Sun Dec 27 2026 Boo15mario <alek@boo15mario.com> - 0.1.0-8
 - Hyprland autostart: start waytray-daemon and wayclip-daemon
   before their clients. Neither daemon is activatable (their
   packages ship no D-Bus service or systemd unit files), so a
