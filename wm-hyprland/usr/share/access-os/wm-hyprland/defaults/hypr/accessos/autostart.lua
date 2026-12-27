@@ -1,0 +1,35 @@
+-- Access OS WM edition (Hyprland) -- session autostart.
+--
+-- The MiracleWM config starts the same components from its
+-- startup_apps list; here they hang off the hyprland.start event.
+-- Order matters: seed first (it installs the user's config copy on
+-- first login), the AT-SPI bus bridge before Orca, then the shell
+-- components. waysounds plays the login sound once the session is
+-- up, as under MiracleWM.
+
+hl.on("hyprland.start", function()
+    -- First-login seeding of ~/.config/hypr from the shipped
+    -- defaults (never overwrites existing files) + pending config
+    -- migrations. Mirrors the MiracleWM tree's migration-runner
+    -- startup entry; see ../migrations/README.md.
+    hl.exec_cmd("/usr/libexec/access-os-hyprland-seed")
+
+    -- Accessibility: Orca. The AT-SPI bus itself is a systemd user
+    -- unit in the WM images (same as under MiracleWM), not started
+    -- from here.
+    hl.exec_cmd("orca")
+
+    -- Shell components (the way* family + the panel).
+    hl.exec_cmd("wayshell-panel")
+    hl.exec_cmd("waytray")
+    hl.exec_cmd("waynotify")
+    hl.exec_cmd("wayclip")
+    hl.exec_cmd("waysounds")
+
+    -- Idle: hypridle drives the timeouts in
+    -- ~/.config/hypr/hypridle.conf (lock via access-os lock ->
+    -- waylock; dpms off/on). Hyprland implements
+    -- ext-idle-notify-v1, which MiracleWM/Mir does not -- this is
+    -- the Stage A idle gap, closed by the compositor switch.
+    hl.exec_cmd("hypridle")
+end)

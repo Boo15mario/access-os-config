@@ -1,0 +1,51 @@
+Access OS WM edition (Hyprland) -- hotkey reference
+Single data source for `access-os hotkeys` and the Super+K window.
+Keep in step with accessos/bindings.lua and accessos/clipboard.lua.
+
+System (Super)
+Super + Return          Terminal
+Super + Space           Application launcher
+Super + K               This hotkey reference
+Super + Q               Close window
+Super + F               Toggle fullscreen
+Super + Alt + F         Toggle floating
+Super + Arrows or H J L Move focus (K is this reference)
+Super + Alt + Arrows    Move window
+Super + 1 to 0          Go to workspace 1 to 10
+Super + Alt + 1 to 0    Move window to workspace 1 to 10
+Super + mouse drag      Move window
+Super + right drag      Resize window
+
+Clipboard (Super, works everywhere including terminals)
+Super + A               Select all
+Super + C               Copy (in a terminal: sends Ctrl+Shift+C)
+Super + X               Cut (in a terminal: sends Ctrl+Shift+X)
+Super + V               Paste (in a terminal: sends Ctrl+Shift+V)
+
+Apps (Super + Shift)
+Super + Shift + B       Web browser
+Super + Shift + F       File manager (Caja)
+Super + Shift + M       Process viewer
+Super + Shift + E       Log off
+Super + Shift + L       Lock screen (older key; Super+Ctrl+L is canonical)
+
+Panels and session (Super + Ctrl)
+Super + Ctrl + L        Lock screen
+Super + Ctrl + N        Notifications panel
+Super + Ctrl + V        Clipboard history panel
+Super + Ctrl + A        Audio mixer panel
+Super + Ctrl + Z        Zoom in
+Super + Ctrl + Alt + Z  Zoom reset
+
+Notices and toggles (Super + Ctrl + Alt) -- spoken
+Super + Ctrl + Alt + T  Speak the time
+Super + Ctrl + Alt + D  Speak the date
+Super + Ctrl + Alt + B  Speak battery level
+Super + Ctrl + Alt + S  Toggle do-not-disturb
+Super + Ctrl + Alt + W  Toggle stay-awake
+Super + Ctrl + Alt + N  Toggle night light
+
+Media keys
+Volume up / down        Raise / lower volume (spoken)
+Mute                    Toggle mute
+Brightness up / down    Raise / lower brightness

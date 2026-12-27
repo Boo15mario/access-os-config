@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Access OS (Hyprland)
+Comment=Access OS WM edition on the Hyprland compositor
+Exec=/usr/bin/access-os-hyprland-session
+Type=Application
+DesktopNames=Hyprland
+Keywords=wayland;tiling;accessibility;

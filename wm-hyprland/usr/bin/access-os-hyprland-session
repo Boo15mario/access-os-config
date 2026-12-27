@@ -1,0 +1,17 @@
+#!/bin/sh
+# Access OS WM edition -- Hyprland session launcher.
+#
+# greetd (via waygreet) starts this through the
+# accessos-hyprland.desktop session entry. Kept deliberately thin:
+# config seeding and component autostart live in the Hyprland
+# config itself (accessos/autostart.lua), so launching Hyprland by
+# hand from a VT behaves the same as launching it from the greeter.
+#
+# If no user config exists yet, seed it from the shipped defaults
+# first so the very first session already has the Access OS keymap
+# (the autostart seed entry covers later changes/migrations).
+if [ ! -e "$HOME/.config/hypr/hyprland.lua" ]; then
+    /usr/libexec/access-os-hyprland-seed || true
+fi
+
+exec /usr/bin/Hyprland

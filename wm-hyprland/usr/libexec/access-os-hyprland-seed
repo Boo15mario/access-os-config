@@ -1,0 +1,45 @@
+#!/bin/sh
+# Access OS WM edition (Hyprland) -- config seeding + migrations.
+#
+# Mirrors the MiracleWM tree's discipline for the Hyprland tree:
+#   * Shipped defaults live in
+#     /usr/share/access-os/wm-hyprland/defaults/hypr/ and are never
+#     edited by users.
+#   * The live config is ~/.config/hypr/. Files are copied ONLY
+#     when missing -- an existing user file is never overwritten.
+#   * Forced restores (access-os config restore) keep
+#     .bak.<timestamp> copies, as in the MiracleWM tree.
+#   * Update migrations live in
+#     /usr/share/access-os/wm-hyprland/migrations/ and follow the
+#     same authoring contract as the MiracleWM migrations
+#     (numbered, idempotent, recorded in
+#     ~/.local/state/access-os/wm-hyprland/migrations.done).
+#
+# SCAFFOLD STATUS: the copy-if-missing seeding below is complete.
+# The migration runner half is intentionally a pointer to the
+# MiracleWM runner (access-os-wm-migrate) until that runner is
+# generalised to take a tree argument -- see
+# wm-hyprland/README.md, "Open verification items".
+
+set -u
+SRC=/usr/share/access-os/wm-hyprland/defaults/hypr
+DST="$HOME/.config/hypr"
+LOG="$HOME/.local/state/access-os/wm-hyprland/seed.log"
+
+mkdir -p "$DST/accessos" "$(dirname "$LOG")"
+
+seed_one() {
+    # $1 = path relative to the defaults/hypr directory
+    if [ ! -e "$DST/$1" ]; then
+        cp "$SRC/$1" "$DST/$1"
+        echo "$(date -Is) seeded $1" >>"$LOG"
+    fi
+}
+
+seed_one hyprland.lua
+seed_one hypridle.conf
+for f in "$SRC"/accessos/*.lua; do
+    seed_one "accessos/$(basename "$f")"
+done
+
+exit 0
