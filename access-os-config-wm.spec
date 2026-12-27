@@ -12,6 +12,10 @@ URL:            https://github.com/Boo15mario/access-os-config
 Source0:        %{name}-%{version}.tar.gz
 
 BuildArch:      noarch
+# %{_presetdir} is defined by systemd-rpm-macros; without this
+# the COPR mock buildroot leaves it unexpanded (Release 7
+# build fix -- the same fix as waygreet Release 3).
+BuildRequires:  systemd-rpm-macros
 
 %description
 System configuration files for the Access OS WM edition, from the
@@ -549,6 +553,9 @@ exit 0
   greetd session entry
   /usr/share/wayland-sessions/accessos-hyprland.desktop.
   The MiracleWM configuration is unchanged and still ships.
+  Also adds BuildRequires: systemd-rpm-macros -- %{_presetdir}
+  (used since Release 4, never before built in COPR) does not
+  expand in the COPR mock buildroot without it.
 * Sat Dec 26 2026 Boo15mario <alek@boo15mario.com> - 0.1.0-6
 - Caja is the WM edition's default file manager (Stage E
   decision): a system mimeapps.list defaults inode/directory
