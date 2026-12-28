@@ -1,6 +1,6 @@
 Name:           access-os-config-wm
 Version:        0.1.0
-Release:        9%{?dist}
+Release:        10%{?dist}
 Summary:        Access OS WM edition session configuration (greetd, MiracleWM and Hyprland defaults)
 
 # MIT: code/config and login.wav (Boo15mario's own recording).
@@ -142,6 +142,23 @@ Hyprland. The greetd session entry
 owned file -- no other package owns that name -- and points
 greetd and waygreet at the launcher.
 
+Release 10 selects KDE's Ocean sound theme for the
+WM edition's GTK event sounds. The theme files ship
+in the distro ocean-sound-theme package (added to
+the WM images with this release) under
+/usr/share/sounds/ocean. A new migration in each
+tree, 2026122801, points the session at the theme:
+the org.gnome.desktop.sound theme-name key and
+gtk-sound-theme-name in the GTK 3 and GTK 4
+settings.ini files. A sound theme the user picked
+themselves is never overridden -- the GSettings key
+only moves off its old "freedesktop" default, and a
+settings.ini that already names a theme is left
+alone; edited files keep a timestamped .bak. The
+session sounds (boot, login, shutdown, log off) are
+unchanged: they keep the files in
+/usr/share/sounds/access-os/.
+
 Release 9 clears the two leftovers of the Release 8 fix
 pass. The Hyprland panel keys are rebound to the commands
 the components actually ship: Super+Ctrl+V runs wayclip
@@ -229,6 +246,8 @@ install -p -m 0644 wm/usr/share/access-os/wm/migrations/README.md \
     %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm/migrations/README.md
 install -p -m 0755 wm/usr/share/access-os/wm/migrations/2026122601-upgrade-legacy-default.sh \
     %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm/migrations/2026122601-upgrade-legacy-default.sh
+install -p -m 0755 wm/usr/share/access-os/wm/migrations/2026122801-ocean-sound-theme.sh \
+    %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm/migrations/2026122801-ocean-sound-theme.sh
 install -d %{buildroot}%{_datadir}/%{name}/usr/lib/systemd/system
 install -p -m 0644 wm/usr/lib/systemd/system/access-os-shutdown-sound.service \
     %{buildroot}%{_datadir}/%{name}/usr/lib/systemd/system/
@@ -270,6 +289,8 @@ install -p -m 0644 wm-hyprland/usr/share/access-os/wm-hyprland/migrations/README
     %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/migrations/README.md
 install -p -m 0755 wm-hyprland/usr/share/access-os/wm-hyprland/migrations/2026122701-fix-panel-bindings.sh \
     %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/migrations/2026122701-fix-panel-bindings.sh
+install -p -m 0755 wm-hyprland/usr/share/access-os/wm-hyprland/migrations/2026122801-ocean-sound-theme.sh \
+    %{buildroot}%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/migrations/2026122801-ocean-sound-theme.sh
 install -p -m 0755 wm-hyprland/usr/bin/access-os-hyprland-session \
     %{buildroot}%{_datadir}/%{name}/usr/bin/access-os-hyprland-session
 install -p -m 0755 wm-hyprland/usr/libexec/access-os-hyprland-seed \
@@ -420,6 +441,8 @@ _aocwm_place %{_datadir}/%{name}/usr/share/access-os/wm/migrations/README.md \
              /usr/share/access-os/wm/migrations/README.md 0644
 _aocwm_place %{_datadir}/%{name}/usr/share/access-os/wm/migrations/2026122601-upgrade-legacy-default.sh \
              /usr/share/access-os/wm/migrations/2026122601-upgrade-legacy-default.sh 0755
+_aocwm_place %{_datadir}/%{name}/usr/share/access-os/wm/migrations/2026122801-ocean-sound-theme.sh \
+             /usr/share/access-os/wm/migrations/2026122801-ocean-sound-theme.sh 0755
 _aocwm_place %{_datadir}/%{name}/usr/lib/systemd/system/access-os-shutdown-sound.service \
              /usr/lib/systemd/system/access-os-shutdown-sound.service 0644
 _aocwm_place %{_datadir}/%{name}/usr/share/applications/mimeapps.list \
@@ -440,6 +463,8 @@ _aocwm_place %{_datadir}/%{name}/usr/share/access-os/wm-hyprland/migrations/READ
              /usr/share/access-os/wm-hyprland/migrations/README.md 0644
 _aocwm_place %{_datadir}/%{name}/usr/share/access-os/wm-hyprland/migrations/2026122701-fix-panel-bindings.sh \
              /usr/share/access-os/wm-hyprland/migrations/2026122701-fix-panel-bindings.sh 0755
+_aocwm_place %{_datadir}/%{name}/usr/share/access-os/wm-hyprland/migrations/2026122801-ocean-sound-theme.sh \
+             /usr/share/access-os/wm-hyprland/migrations/2026122801-ocean-sound-theme.sh 0755
 _aocwm_place "%{_datadir}/%{name}/usr/bin/access-os-hyprland-session" \
              "/usr/bin/access-os-hyprland-session" 0755
 _aocwm_place "%{_datadir}/%{name}/usr/libexec/access-os-hyprland-seed" \
@@ -511,7 +536,8 @@ if [ $1 -eq 0 ]; then
           /usr/share/access-os/wm/hotkeys.txt \
           /usr/share/access-os/wm/defaults/miracle-wm/config.yaml \
           /usr/share/access-os/wm/migrations/README.md \
-          /usr/share/access-os/wm/migrations/2026122601-upgrade-legacy-default.sh || :
+          /usr/share/access-os/wm/migrations/2026122601-upgrade-legacy-default.sh \
+          /usr/share/access-os/wm/migrations/2026122801-ocean-sound-theme.sh || :
     rm -f /usr/share/sounds/access-os/system-boot.oga \
           /usr/share/sounds/access-os/login.wav \
           /usr/share/sounds/access-os/system-shutdown.oga \
@@ -523,6 +549,7 @@ if [ $1 -eq 0 ]; then
     rm -f /usr/share/access-os/wm-hyprland/hotkeys.txt \
           /usr/share/access-os/wm-hyprland/migrations/README.md \
           /usr/share/access-os/wm-hyprland/migrations/2026122701-fix-panel-bindings.sh \
+          /usr/share/access-os/wm-hyprland/migrations/2026122801-ocean-sound-theme.sh \
           /usr/share/access-os/wm-hyprland/defaults/hypr/hyprland.lua \
           /usr/share/access-os/wm-hyprland/defaults/hypr/hypridle.conf \
           /usr/share/access-os/wm-hyprland/defaults/hypr/accessos/autostart.lua \
@@ -560,6 +587,7 @@ exit 0
 %{_datadir}/%{name}/usr/share/access-os/wm/defaults/miracle-wm/config.yaml
 %{_datadir}/%{name}/usr/share/access-os/wm/migrations/README.md
 %{_datadir}/%{name}/usr/share/access-os/wm/migrations/2026122601-upgrade-legacy-default.sh
+%{_datadir}/%{name}/usr/share/access-os/wm/migrations/2026122801-ocean-sound-theme.sh
 %{_datadir}/%{name}/usr/lib/systemd/system/access-os-shutdown-sound.service
 %{_presetdir}/99-access-os.preset
 %{_datadir}/%{name}/usr/share/applications/mimeapps.list
@@ -583,11 +611,24 @@ exit 0
 %{_datadir}/%{name}/usr/share/access-os/wm-hyprland/hotkeys.txt
 %{_datadir}/%{name}/usr/share/access-os/wm-hyprland/migrations/README.md
 %{_datadir}/%{name}/usr/share/access-os/wm-hyprland/migrations/2026122701-fix-panel-bindings.sh
+%{_datadir}/%{name}/usr/share/access-os/wm-hyprland/migrations/2026122801-ocean-sound-theme.sh
 %{_datadir}/%{name}/usr/bin/access-os-hyprland-session
 %{_datadir}/%{name}/usr/libexec/access-os-hyprland-seed
 %{_datadir}/wayland-sessions/accessos-hyprland.desktop
 
 %changelog
+* Mon Dec 28 2026 Boo15mario <alek@boo15mario.com> - 0.1.0-10
+- Ocean sound theme for the WM edition: new migration
+  2026122801 in both trees (MiracleWM and Hyprland)
+  selects KDE's Ocean theme -- org.gnome.desktop.sound
+  theme-name plus gtk-sound-theme-name in the GTK 3
+  and GTK 4 settings.ini -- for GTK event sounds,
+  replacing the freedesktop default. A theme the user
+  chose is left alone and logged. The theme files
+  come from the distro ocean-sound-theme package,
+  added to the WM images with this release; the
+  session sounds (boot/login/shutdown/logoff) are
+  unchanged.
 * Sun Dec 27 2026 Boo15mario <alek@boo15mario.com> - 0.1.0-9
 - Hyprland panel keys fixed: Super+Ctrl+V now runs wayclip
   and Super+Ctrl+N runs waynotify-client. Releases 7-8
