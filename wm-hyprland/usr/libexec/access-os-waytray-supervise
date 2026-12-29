@@ -44,7 +44,11 @@ _client_running() {
 }
 
 _locked() {
-    pgrep -f "/waylock$" >/dev/null 2>&1
+    # waylock runs as plain "waylock" (RPM images, whether
+    # the binary itself or a python script of that name) or
+    # as the wrapped ".waylock-wrapped" (Nix wrap); match
+    # either ending.
+    pgrep -f "waylock(-wrapped)?$" >/dev/null 2>&1
 }
 
 while :; do
