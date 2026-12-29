@@ -1,6 +1,6 @@
 Name:           access-os-config-wm
 Version:        0.1.0
-Release:        11%{?dist}
+Release:        12%{?dist}
 Summary:        Access OS WM edition session configuration (greetd, MiracleWM and Hyprland defaults)
 
 # MIT: code/config and login.wav (Boo15mario's own recording).
@@ -617,6 +617,28 @@ exit 0
 %{_datadir}/wayland-sessions/accessos-hyprland.desktop
 
 %changelog
+* Tue Dec 29 2026 Boo15mario <alek@boo15mario.com> - 0.1.0-12
+- Hyprland tray client relaunch: the waytray client
+  exits when the session locks (its layer surface does
+  not survive the lock transition) and nothing in this
+  stack relaunched it on unlock, so the tray stayed
+  empty for the rest of the session. The autostart now
+  runs the client under the new
+  /usr/libexec/access-os-waytray-supervise supervisor,
+  which relaunches it whenever it exits, waiting out
+  any active lock first. hypridle unlock_cmd was
+  evaluated and does not fire for waylock unlocks in
+  this stack (verified on hypridle 0.1.9). New
+  migration 2026122903 carries existing users
+  autostart.lua files forward (byte-identical defaults
+  replaced, user-modified files get only the bare
+  client exec line rewritten). Packaging note: the
+  per-file enumeration in the OBS/COPR spec copies
+  needs the two new files (the supervisor in
+  wm-hyprland/usr/libexec and migration 2026122903),
+  the same follow-up the Release 11 migrations needed;
+  the git spec carries the release bump and this
+  changelog only, as in Release 11.
 * Tue Dec 29 2026 Boo15mario <alek@boo15mario.com> - 0.1.0-11
 - Ocean migration honesty: new migration 2026122901 in
   both trees redoes the GSettings half of 2026122801.

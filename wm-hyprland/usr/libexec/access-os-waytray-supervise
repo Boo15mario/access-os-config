@@ -1,0 +1,66 @@
+#!/bin/sh
+# Access OS WM edition (Hyprland) -- waytray client supervisor.
+#
+# The waytray client exits when the session locks: its layer
+# surface does not survive the lock transition (the daemon is
+# unaffected and keeps running). Nothing else in this stack
+# brings the client back on unlock:
+#
+#   * the autostart entry is a fire-and-forget exec-once;
+#   * hypridle logs the lock and unlock, but its unlock_cmd
+#     does not fire for waylock unlocks -- verified on
+#     hypridle 0.1.9 (Dec 29, 2026): after an idle-timeout
+#     lock, a waylock password unlock, and loginctl
+#     unlock-session in both states, the configured
+#     unlock_cmd never ran;
+#   * logind is never told about the lock (LockedHint stays
+#     "no"), so no logind-driven relaunch exists either.
+#
+# MiracleWM sessions supervise their daemons with
+# restart_on_death; Hyprland has no equivalent, so the
+# autostart runs this loop instead of the bare client. It
+# relaunches the client whenever it exits, waiting out any
+# active lock first: a client started into the lock
+# transition would just exit again, while one started after
+# the unlock draws the tray as before.
+#
+# The client is single-instance in practice (a second launch
+# exits at once -- verified Dec 29, 2026), and this loop runs
+# only one child at a time, so the tray cannot double up. As
+# a backstop, if a launch exits almost immediately while a
+# client is nevertheless running, another instance owns the
+# tray and this supervisor steps aside instead of spinning.
+
+set -u
+
+_client_running() {
+    # Match the client by full command line without matching
+    # the daemon: the client runs as plain "waytray" (RPM
+    # images) or ".waytray-wrapped" (Nix wrap), the daemon as
+    # "waytray-daemon" / ".waytray-daemon-wrapped" -- neither
+    # pattern below matches the daemon.
+    pgrep -f "waytray$" >/dev/null 2>&1 || \
+        pgrep -f "waytray-wrapped$" >/dev/null 2>&1
+}
+
+_locked() {
+    pgrep -f "/waylock$" >/dev/null 2>&1
+}
+
+while :; do
+    _t0=$(date +%s)
+    waytray
+    if [ $(( $(date +%s) - _t0 )) -lt 3 ] && _client_running; then
+        # Duplicate launch: a client we did not start is
+        # already serving the tray.
+        exit 0
+    fi
+    # The client exited. If the session is locked, wait for
+    # the unlock before relaunching; otherwise it crashed (or
+    # was closed), so pause briefly to keep a fast-failing
+    # client from spinning.
+    while _locked; do
+        sleep 2
+    done
+    sleep 1
+done

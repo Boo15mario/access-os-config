@@ -33,7 +33,15 @@ hl.on("hyprland.start", function()
     -- daemons the same way.
     hl.exec_cmd("wayshell-panel")
     hl.exec_cmd("waytray-daemon")
-    hl.exec_cmd("waytray")
+    -- The tray client runs under access-os-waytray-supervise,
+    -- not bare: it exits when the session locks (its layer
+    -- surface does not survive the lock transition) and nothing
+    -- else in this stack relaunches it on unlock, so the
+    -- supervisor relaunches it, waiting out any active lock.
+    -- (Release 12; migration 2026122903 repairs existing
+    -- installs. The wayclip client needs no supervisor: it
+    -- survives the lock transition.)
+    hl.exec_cmd("/usr/libexec/access-os-waytray-supervise")
     hl.exec_cmd("waynotify")
     hl.exec_cmd("wayclip-daemon")
     hl.exec_cmd("wayclip")
