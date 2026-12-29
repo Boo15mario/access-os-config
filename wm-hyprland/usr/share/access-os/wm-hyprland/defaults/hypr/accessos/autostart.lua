@@ -4,8 +4,12 @@
 -- startup_apps list; here they hang off the hyprland.start event.
 -- Order matters: seed first (it installs the user's config copy on
 -- first login), the AT-SPI bus bridge before Orca, then the shell
--- components. waysounds plays the login sound once the session is
--- up, as under MiracleWM.
+-- components. The login sound is the access-os-sound-play
+-- one-shot the MiracleWM startup list also carries. waysounds
+-- is NOT started here: it speaks only MiracleWM's i3-IPC socket
+-- and cannot run under Hyprland (window/workspace event sounds
+-- on Hyprland remain unimplemented); it stays in the MiracleWM
+-- tree's startup list, where it works.
 
 hl.on("hyprland.start", function()
     -- First-login seeding of ~/.config/hypr from the shipped
@@ -33,7 +37,10 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("waynotify")
     hl.exec_cmd("wayclip-daemon")
     hl.exec_cmd("wayclip")
-    hl.exec_cmd("waysounds")
+
+    -- Login sound, once the session is up (the MiracleWM
+    -- config's startup_apps carry the same one-shot).
+    hl.exec_cmd("/usr/libexec/access-os-sound-play --wait-for-audio 15 login")
 
     -- Idle: hypridle drives the timeouts in
     -- ~/.config/hypr/hypridle.conf (lock via access-os lock ->

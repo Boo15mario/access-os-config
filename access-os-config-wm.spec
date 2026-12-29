@@ -1,6 +1,6 @@
 Name:           access-os-config-wm
 Version:        0.1.0
-Release:        10%{?dist}
+Release:        11%{?dist}
 Summary:        Access OS WM edition session configuration (greetd, MiracleWM and Hyprland defaults)
 
 # MIT: code/config and login.wav (Boo15mario's own recording).
@@ -617,6 +617,25 @@ exit 0
 %{_datadir}/wayland-sessions/accessos-hyprland.desktop
 
 %changelog
+* Tue Dec 29 2026 Boo15mario <alek@boo15mario.com> - 0.1.0-11
+- Ocean migration honesty: new migration 2026122901 in
+  both trees redoes the GSettings half of 2026122801.
+  That migration's exit status only reflected its
+  settings.ini half, so a failed gsettings set (for
+  example where the org.gnome.desktop schemas are not
+  reachable in the session) was still recorded done and
+  theme-name stayed "freedesktop". 2026122901 verifies
+  by read-back and exits non-zero when it cannot
+  complete, so it stays pending and retries instead.
+- Hyprland autostart sound fix: the shipped autostart
+  no longer starts waysounds, which speaks only
+  MiracleWM's i3-IPC socket and exited immediately on
+  every Hyprland login. The login sound is now the
+  access-os-sound-play one-shot the MiracleWM startup
+  list carries. New migration 2026122902 carries
+  existing users' autostart.lua files forward
+  (byte-identical defaults replaced, user-modified
+  files get only the waysounds exec line rewritten).
 * Mon Dec 28 2026 Boo15mario <alek@boo15mario.com> - 0.1.0-10
 - Ocean sound theme for the WM edition: new migration
   2026122801 in both trees (MiracleWM and Hyprland)
