@@ -11,7 +11,7 @@ from pathlib import Path
 import shutil
 import tempfile
 
-path = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config'))) / 'hypr/accessos/autostart.lua'
+path = Path(os.environ.get('XDG_CONFIG_HOME') or str(Path.home() / '.config')) / 'hypr/accessos/autostart.lua'
 anchor = b'    hl.exec_cmd("/usr/libexec/access-os-hyprland-seed")\n'
 line = b'    hl.exec_cmd("/usr/libexec/access-os-hypr-access-load")\n'
 if path.is_symlink():

@@ -106,6 +106,18 @@ else: sys.exit(99)
         self.plugin.unlink(); self.load(1)
         self.env.pop('HYPRLAND_INSTANCE_SIGNATURE'); self.load(1)
 
+    def test_migration_empty_and_unset_xdg_fallback(self):
+        dest = self.home / '.config/hypr/accessos/autostart.lua'
+        dest.parent.mkdir(parents=True)
+        for value in ['', None]:
+            dest.write_bytes(ANCHOR)
+            if value is None:
+                self.env.pop('XDG_CONFIG_HOME', None)
+            else:
+                self.env['XDG_CONFIG_HOME'] = value
+            self.run_mig()
+            self.assertEqual(dest.read_bytes(), ANCHOR + CALL)
+
     def test_migration_missing_and_custom_no_anchor(self):
         self.run_mig()
         self.assertFalse(self.dest.exists())
