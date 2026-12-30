@@ -18,6 +18,10 @@ hl.on("hyprland.start", function()
     -- startup entry; see ../migrations/README.md.
     hl.exec_cmd("/usr/libexec/access-os-hyprland-seed")
 
+    -- Release 13: packaged announcer, serialized and checked through plugin IPC.
+    -- No keyword configuration: this session uses the Lua config stack.
+    hl.exec_cmd("/usr/libexec/access-os-hypr-access-load")
+
     -- Accessibility: Orca. The AT-SPI bus itself is a systemd user
     -- unit in the WM images (same as under MiracleWM), not started
     -- from here.

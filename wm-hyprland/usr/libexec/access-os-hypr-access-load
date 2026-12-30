@@ -1,0 +1,54 @@
+#!/usr/bin/python3
+"""Load the packaged announcer once per running Hyprland instance.
+
+Use the working plugin IPC, not Lua-stack `hyprctl keyword`. Inspect real
+plugin state on every invocation; do not persist a success marker across
+compositor restarts. Serialize duplicate autostart requests for this instance.
+Failures are reported without unloading plugins or terminating the session.
+"""
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+PLUGIN = '/usr/lib64/hypr-access/hypr-access-announcer.so'
+NAME = 'hypr-access-announcer'
+
+
+def main():
+    signature = os.environ.get('HYPRLAND_INSTANCE_SIGNATURE')
+    runtime = os.environ.get('XDG_RUNTIME_DIR')
+    if not signature or not runtime:
+        raise RuntimeError('not in a Hyprland session with XDG_RUNTIME_DIR')
+    key = hashlib.sha256(signature.encode()).hexdigest()
+    lock = Path(runtime) / ('access-os-hypr-access-' + key + '.lock')
+    fd = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, 'w') as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX)
+
+        def loaded():
+            result = subprocess.run(['hyprctl', '-j', 'plugin', 'list'],
+                                    check=True, capture_output=True, text=True, timeout=10)
+            plugins = json.loads(result.stdout)
+            if not isinstance(plugins, list) or not all(isinstance(p, dict) and 'name' in p for p in plugins):
+                raise RuntimeError('unexpected plugin list response')
+            return any(p['name'] == NAME for p in plugins)
+
+        if loaded():
+            return
+        if not Path(PLUGIN).is_file():
+            raise RuntimeError('packaged plugin missing: ' + PLUGIN)
+        subprocess.run(['hyprctl', 'plugin', 'load', PLUGIN], check=True, timeout=10)
+        if not loaded():
+            raise RuntimeError('plugin load was not confirmed by read-back')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        print('access-os-hypr-access-load: ' + str(error), file=sys.stderr)
+        sys.exit(1)
