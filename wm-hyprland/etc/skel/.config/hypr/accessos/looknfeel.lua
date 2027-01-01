@@ -35,6 +35,13 @@ hl.config({
         -- 1.0 = off. Stepped by the binds below, Omarchy-style.
         zoom_factor = 1.0,
     },
+    xwayland = {
+        -- Lazy XWayland, as in Omarchy's quattro branch: the X
+        -- server starts when the first X11 client connects instead
+        -- of sitting resident from login. The lazy keyword needs
+        -- Hyprland 0.52+; this config targets 0.57.
+        lazy = true,
+    },
 })
 
 -- Zoom: SUPER+CTRL+Z steps in, SUPER+CTRL+ALT+Z resets -- the same
